@@ -94,7 +94,44 @@ test('guided scores tolerate complete readings and screen out corrupted prompts'
   // The global score and duration checks alone missed eight held-out takes
   // with pauses and accepted 350 of the 504 corrupted inputs.
   t.diagnostic(`Missed ${missed.length}/472 complete takes and scored ${accepted.length}/504 corrupt takes.`)
-  assert(missed.length <= 8 && missed.every((s) => /pause$/i.test(s)), missed.join(', '))
+  assert(missed.length === 0, missed.join(', '))
   assert(!accepted.some((s) => /backwards|tone|noise|swapped/.test(s)), accepted.join(', '))
-  assert(accepted.length <= 36, accepted.join(', '))
+  assert(accepted.length <= 17, accepted.join(', '))
+})
+
+// Exclude every reading by the test voice. A large pause can disrupt a
+// complete match, while a clipped beginning can still have plausible timing.
+test('distinguish pauses from missing speech on held-out voices', (t) => {
+  const unexpected = [], changes = []
+  let tooShort = 0
+  for (const { id, key, sample, name } of bank) {
+    const raw = read(key)
+    const start = sample.start * HOP, duration = (sample.end - sample.start) * HOP
+    const section = (a, b) => raw.slice(start + a * duration, start + b * duration)
+    const refs = bank.filter(r => r.name !== name)
+    const first = join(section(0, 0.35), section(0.35, 0.68), SR / 3)
+    const paused = prepare(join(first, section(0.68, 1), SR / 3))
+    const input = features(paused, spectrum(paused))
+    const { best, scores } = compare(input, refs, id)
+    assert(scores.length, key)
+    // Timestamps after the second pause must still address the real sample.
+    assert(best.map.at(-1) > input.end - 12, key)
+    for (let i = 1; i < best.map.length; i++) assert(best.map[i] >= best.map[i - 1])
+    const uneven = raw.map((v, i) => i > raw.length * 0.2 && i < raw.length * 0.4 ? v : v * 0.28)
+    if (!scored(uneven, id, refs)) changes.push(key)
+    for (const cut of [0.2, 0.25, 0.3, 0.35, 0.4]) {
+      for (const [a, b] of [[cut, 1], [0, 1 - cut]]) {
+        try {
+          if (scored(section(a, b), id, refs)) unexpected.push([key, a, b])
+        } catch (e) {
+          assert.match(e.message, /little short/)
+          tooShort++
+        }
+      }
+    }
+  }
+  t.diagnostic('Matched all 36 double pauses. Missed ' + changes.length + '/36 abrupt level changes.')
+  t.diagnostic('Scored ' + unexpected.length + '/360 cuts. ' + tooShort + ' were below minimum duration.')
+  assert(changes.length <= 3, changes.join(', '))
+  assert(unexpected.length <= 28, JSON.stringify(unexpected))
 })

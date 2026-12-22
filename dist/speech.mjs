@@ -144,6 +144,33 @@ export function features(x, spec) {
     const c = basis.map((row) => row.reduce((s, v, i) => s + m[i] * v, 0))
     frames.push({ t, c, energy: clamp(Math.log(1e-6 + levels[t] / peak) / 4 + 1, 0, 1) })
   }
+  // Very long pauses can dominate the mean cepstrum and make an incomplete
+  // reading appear closer to a shorter reference. Match without the middle
+  // of these gaps, retaining original timestamps for playback and timing.
+  const speech = []
+  let quiet = 0
+  for (let i = 0; i < frames.length; ) {
+    if (frames[i].energy >= 0.2) {
+      speech.push(frames[i++])
+      continue
+    }
+    const start = i
+    while (i < frames.length && frames[i].energy < 0.2) i++
+    if (i - start >= 8 && start && i < frames.length) {
+      quiet += i - start
+      speech.push(frames[start], frames[start + 1], frames[i - 2], frames[i - 1])
+    } else speech.push(...frames.slice(start, i))
+  }
+  // Frames are two hops apart. Count separate pauses toward the same
+  // 350 ms budget, keeping a short quiet transition on both sides.
+  const compact = quiet < 15 ? null : {
+    start, end: end - (frames.length - speech.length) * 2,
+    frames: normalize(speech.map(f => ({ ...f, c: f.c.slice() }))),
+  }
+  return { frames: normalize(frames), levels, start, end, compact }
+}
+
+function normalize(frames) {
   for (let i = 0; i < basis.length; i++) {
     const mu = mean(frames.map((f) => f.c[i]))
     for (const f of frames) f.c[i] -= mu
@@ -152,7 +179,7 @@ export function features(x, spec) {
     const norm = Math.sqrt(1 + f.c.reduce((s, v) => s + v * v, 0))
     f.c = f.c.map((v) => v / norm)
   }
-  return { frames, levels, start, end }
+  return frames
 }
 
 // Align speech events. Limit the search window so a single loud syllable
@@ -293,6 +320,17 @@ function coversSentence(input, ref) {
   for (let i = window - 1; i < map.length; i++) {
     if (Math.round(map[i]) - Math.round(map[i - window + 1]) < 3) return false
   }
+  // Test whether a fragment explains the input better than the full script.
+  // This catches missing beginnings or endings even at a slow speaking rate.
+  for (const trimStart of [false, true]) {
+    let total = 0
+    for (const fraction of [0.2, 0.3]) {
+      const n = Math.round(y.frames.length * fraction)
+      const frames = trimStart ? y.frames.slice(n) : y.frames.slice(0, -n)
+      total += align(x, { ...y, frames }).sound
+    }
+    if (total / 2 > sound + 2) return false
+  }
   // A reversed reading can still beat unrelated prompts on global score.
   const backwards = align({ ...x, frames: x.frames.slice().reverse() }, y)
   return backwards.sound <= sound + 2
@@ -301,6 +339,7 @@ function coversSentence(input, ref) {
 // A weak match should still let the user hear a simulation. Suppress the
 // optional score instead of pretending this alignment is speech recognition.
 export function compare(input, candidates, selected) {
+  input = input.compact ?? input
   const ranks = candidates
     .map(({ id, name, key, sample }) => ({ id, name, key, ...align(input, sample) }))
     .sort((a, b) => b.score - a.score || b.sound - a.sound)
