@@ -1,5 +1,11 @@
 # AccentMirror
 
+[![Two profiles made of cyan and violet lines exchange a sound wave.](AccentMirror.jpg)](https://nikolatopalov.com/accentmirror/)
+
+[Try the microphone in your browser](https://nikolatopalov.com/accentmirror/) · [Deutsch](https://nikolatopalov.com/de/accentmirror/)
+
+Ask “Could you tell me what time it is?” Then switch between the Bulgarian baseline and the version that follows your intonation. The web demo uses a fixed synthetic voice. Microphone and file audio stay on your device. The desktop edition includes voice conversion and all four prompts.
+
 **What would my English sound like to me if I heard it in Bulgarian?**
 
 Try saying “Yesterday I went to the store to buy bread and milk.” In the studio, tap **I went → отидох**. First you hear your English. Then you hear the same Bulgarian voice twice, once with your timing alone and once with changes in tone measured from the recording.
