@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import sys
+from shutil import which
 from threading import Thread
 import wave
 
@@ -96,7 +97,7 @@ def check_page(page, url):
 
 if __name__ == "__main__":
     with studio() as url, sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(executable_path=which("google-chrome"))
         for width in (320, 390, 1280):
             page = browser.new_page(viewport={"width": width, "height": 800})
             check_page(page, url)
