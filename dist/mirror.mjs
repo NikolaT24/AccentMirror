@@ -63,7 +63,7 @@ export async function makeStudio(ort, load, report) {
       if (scores.length) matched = result.best
     }
     const profile = matched ? measure({
-      input, spec: s, match: matched, reference: await read(matched.key),
+      samples: x, input, spec: s, match: matched, reference: await read(matched.key),
       line: lines[id - 1], times: timing[matched.key], offset: trim.offset, rawLength: raw.length,
     }) : []
     const suggested = profile.some((p) => p.usable) ? 4 : 3

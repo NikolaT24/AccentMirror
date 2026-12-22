@@ -16,7 +16,7 @@ function analyze(raw, ref) {
   const trim = {}, x = prepare(raw, trim)
   const spec = spectrum(x), input = features(x, spec)
   const match = align(input, ref.sample)
-  return measure({ spec, input, match, reference: read(ref.key), line: lines[ref.id - 1],
+  return measure({ samples: x, spec, input, match, reference: read(ref.key), line: lines[ref.id - 1],
     times: timing[ref.key], offset: trim.offset, rawLength: raw.length })
 }
 
@@ -44,6 +44,34 @@ test('phrase playback excludes long silences at either edge', () => {
   const regions = analyze(padded, refs[0])
   assert(regions[0].input[0] > 3.9 * SR)
   assert(regions.at(-1).input[1] < padded.length - 3.9 * SR)
+})
+
+test('steady noise on 36 reference copies at four levels does not invent an adjustment', () => {
+  let seed = 752301
+  const noise = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return (seed / 2 ** 32 - 0.5) * Math.sqrt(12)
+  }
+  for (const snr of [20, 30, 25, 40]) for (const ref of refs) {
+    const raw = read(ref.key)
+    const rms = Math.sqrt(raw.reduce((s, v) => s + v * v, 0) / raw.length)
+    const noisy = raw.map(v => v + rms * noise() * 10 ** (-snr / 20))
+    const label = ref.key + ' at ' + snr + ' dB'
+    assert.equal(compare(features(prepare(noisy)), refs, ref.id).scores[0]?.key, ref.key, label)
+    assert(analyze(noisy, ref).every(r => r.magnitude === 0), label)
+  }
+})
+
+test('an edit concentrated in one word survives even with high overall waveform similarity', () => {
+  const raw = read('1')
+  const altered = raw.map((v, i) => {
+    const t = i / SR
+    if (t <= timing[1][8] || t >= timing[1][9]) return v
+    return v + 0.01 * Math.sin(2 * Math.PI * 3200 * t)
+  })
+  const profile = analyze(altered, refs[0])
+  assert(profile[4].magnitude > 0.5)
+  assert.equal(profile[0].magnitude, 0)
 })
 
 test('an isolated high-frequency change is localized to the matching phrase', () => {

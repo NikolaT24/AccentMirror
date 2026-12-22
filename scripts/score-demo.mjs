@@ -15,7 +15,7 @@ for (const [i, line] of lines.entries()) {
   const x = prepare(raw, trim), spec = spectrum(x), input = features(x, spec)
   const { best, scores } = compare(input, reference, i + 1)
   if (!scores.length) throw Error('Unmatched demo ' + (i + 1))
-  const profile = measure({ input, spec, match: best, reference: load(best.key),
+  const profile = measure({ samples: x, input, spec, match: best, reference: load(best.key),
     line, times: timing[best.key], offset: trim.offset, rawLength: raw.length })
   const cuts = [0, ...meta[i].regions.map(r => r.output[1])]
   meta[i] = { regions: describeRegions(profile, cuts), scores, suggested: 4 }

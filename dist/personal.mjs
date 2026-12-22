@@ -66,7 +66,55 @@ function trajectory(spec, input, reference, match) {
   })
 }
 
-export function measure({ input, spec, match, reference, line, times, offset, rawLength }) {
+// A recording of the reference with additive background noise can look very
+// different in quiet frequency bands. Check for the same waveform at a single
+// delay and gain. Distinct readings normally fail the sparse check immediately.
+function sameWaveform(samples, reference, match) {
+  const ref = unpad(reference)
+  const center = Math.round(HOP * median(match.ref.frames.map((f, k) => match.map[k] - f.t)))
+  const stride = Math.max(1, Math.floor(ref.length / 512))
+  let best = 0, lag = 0
+  for (let d = center - 2 * HOP; d <= center + 2 * HOP; d++) {
+    let xx = 0, yy = 0, xy = 0
+    for (let k = 0; k < ref.length; k += stride) {
+      const x = samples[k + d] ?? 0, y = ref[k]
+      xx += x * x
+      yy += y * y
+      xy += x * y
+    }
+    const similarity = xy * xy / (xx * yy)
+    if (similarity > best) {
+      best = similarity
+      lag = d
+    }
+  }
+  if (best < 0.95) return false
+
+  // Verify with every sample. Demand at least 98% shared energy and reject
+  // concentrated residuals, which can be a real edit to just one syllable.
+  const start = Math.max(0, -lag), end = Math.min(ref.length, samples.length - lag)
+  if (end - start < 0.7 * Math.max(samples.length, ref.length)) return false
+  let xx = 0, yy = 0, xy = 0
+  for (let i = start; i < end; i++) {
+    const x = samples[i + lag], y = ref[i]
+    xx += x * x
+    yy += y * y
+    xy += x * y
+  }
+  if (!xx || !yy || xy * xy < 0.98 * xx * yy) return false
+  const gain = xy / yy
+  const residual = Math.max(1e-12, (xx - gain * xy) / (end - start))
+  const window = 8 * HOP
+  for (let i = start; i < end; i += window) {
+    let power = 0
+    for (let k = i; k < Math.min(end, i + window); k++)
+      power += (samples[k + lag] - gain * ref[k]) ** 2
+    if (power > 4 * residual * window) return false
+  }
+  return true
+}
+
+export function measure({ samples, input, spec, match, reference, line, times, offset, rawLength }) {
   const { ref, map } = match
   const field = trajectory(spec, input, reference, match)
   const indices = line.enCuts.map((word) =>
@@ -95,7 +143,7 @@ export function measure({ input, spec, match, reference, line, times, offset, ra
   })
   // Tiny differences can be caused by the offset of an otherwise identical
   // take relative to analysis hops. Require one region above this floor.
-  if (regions.every(r => r.magnitude <= 0.30)) {
+  if (regions.every(r => r.magnitude <= 0.30) || sameWaveform(samples, reference, match)) {
     for (const region of regions) {
       region.magnitude = 0
       region.path = [bins.map(() => 0)]

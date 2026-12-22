@@ -5,6 +5,8 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
+from playwright.sync_api import expect
+
 PROJECT = Path(__file__).resolve().parents[1]
 
 
@@ -55,7 +57,8 @@ def check_panel(browser):
         page.click("#all")
         assert page.is_disabled("#tie")
         page.click("#english")
-        page.wait_for_function("window.completedClips > 0")
+        page.locator("#english.heard").wait_for()
+        assert page.evaluate("window.completedClips") == 1
         for _ in range(5):
             check_layout(page)
             assert page.is_disabled("#tie")
@@ -81,7 +84,7 @@ def check_panel(browser):
             {"name": f"test-{n}.json", "mimeType": "application/json", "buffer": data}
             for n, data in enumerate(files)
         ])
-        page.wait_for_function("document.querySelector('#count').textContent.trim() === '1'")
+        expect(page.locator("#count")).to_have_text("1")
         check_layout(page)
         page.set_viewport_size({"width": 1280, "height": 800})
         check_layout(page)

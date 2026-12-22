@@ -62,6 +62,14 @@ export function unpad(input) {
   return input.subarray(first, input.findLastIndex((v) => v !== 0) + 1)
 }
 
+// A fixed fraction of the peak alone can count steady room noise as speech.
+// Estimate the floor from the quietest 5% of hops. Cap the adjustment for
+// tightly cropped takes that provide little or no background to measure.
+function activityThreshold(levels, peak, fraction) {
+  const quiet = levels.slice().sort((a, b) => a - b)[Math.floor(levels.length * 0.05)]
+  return Math.max(peak * fraction, Math.min(peak * 0.12, quiet * 1.65))
+}
+
 export function prepare(raw, info) {
   if (!raw.length || raw.length > SR * 15.1)
     throw Error('Use an English clip up to 15 seconds long.')
@@ -72,7 +80,7 @@ export function prepare(raw, info) {
   const peak = Math.max(...levels)
   if (!Number.isFinite(peak) || peak < 0.002)
     throw Error('Very little sound came through. Move closer to the microphone and try again.')
-  const gate = Math.max(peak * 0.045, 0.0007)
+  const gate = Math.max(activityThreshold(levels, peak, 0.045), 0.0007)
   const start = levels.findIndex((v) => v > gate),
     end = levels.findLastIndex((v) => v > gate) + 1
   const loud = levels.filter((v) => v > gate)
@@ -125,7 +133,7 @@ export function features(x, spec) {
   const n = spec.length / 513
   const levels = make(n, (i) => rms(x.subarray(i * HOP, (i + 1) * HOP)))
   const peak = Math.max(...levels)
-  const threshold = peak * 0.048
+  const threshold = activityThreshold(levels, peak, 0.048)
   const start = Math.max(0, levels.findIndex((v) => v > threshold) - 2)
   const end = Math.min(n, levels.findLastIndex((v) => v > threshold) + 3)
   const frames = []
@@ -274,7 +282,7 @@ export function compare(input, candidates, selected) {
 // vowel duration and inserted silence made even distant words slow down.
 // Boundary coordinates are half-open in the original and compressed clocks.
 function speechClock({ levels, start, end }) {
-  const threshold = Math.max(...levels) * 0.043
+  const threshold = activityThreshold(levels, Math.max(...levels), 0.043)
   const pauses = []
   const active = new Float32Array(end - start)
   const ticks = new Uint32Array(end - start + 1)
