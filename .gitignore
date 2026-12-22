@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+local/models/
+local/out/
+scripts/english/*.onnx*
+scripts/openvoice/*.onnx
+scripts/openvoice/checkpoint.pth
+scripts/openvoice/out/
+.DS_Store
+.env
+node_modules/
