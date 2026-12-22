@@ -30,7 +30,7 @@ jobs:
           python render.py --download
           python verify_voice.py -v
           python render_fixtures.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bulgarian-examples
           path: |
