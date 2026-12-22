@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AccentMirror · Models and credits</title>
+    <link rel="stylesheet" href="../studio.css" />
+    <style>
+      main {
+        text-align: left;
+        max-width: 760px;
+        padding-bottom: 72px;
+      }
+      p {
+        margin-top: 14px;
+        color: #c3cadd;
+      }
+      h2 {
+        font-size: 1.55rem;
+        margin-top: 30px;
+      }
+      h1 {
+        font-size: 2.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="../index.html">AccentMirror</a><br /><br />
+      <h1>Models and audio credits</h1>
+      <h2>Voice conversion</h2>
+      <p>
+        The browser uses an adapted
+        <a href="https://huggingface.co/myshell-ai/OpenVoiceV2">OpenVoice V2</a> tone converter
+        from <a href="https://github.com/myshell-ai/OpenVoice">MyShell</a>. The export separates
+        the speaker encoder, converter and decoder. Weights use per-channel 8-bit storage.
+        <a href="openvoice.txt">MIT license</a>.
+      </p>
+      <p>
+        The samples use <a href="https://huggingface.co/rhasspy/piper-voices">Piper</a> voices.
+        Bulgarian recordings use Dimitar medium with manually edited pronunciation variants. The
+        voice card credits a CC0 dataset and CC0 base voice. The paired US examples use the public
+        domain <a href="https://keithito.com/LJ-Speech-Dataset/">LJ Speech dataset</a>.
+      </p>
+      <h2>English reference samples</h2>
+      <p>
+        Eight additional voices use Piper’s VCTK medium model. Junichi Yamagishi, Christophe Veaux
+        and Kirsten MacDonald (2019),
+        <a href="https://doi.org/10.7488/ds/2645">CSTR VCTK Corpus v0.92</a>, University of
+        Edinburgh, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The
+        examples are synthesized readings of new scripts. The region labels refer to the training
+        speakers. The model shares a pronunciation dictionary across speakers. Both Australian
+        voices are male.
+      </p>
+      <h2>Interpreting the comparison</h2>
+      <p>
+        The percentage combines aligned sound patterns (78%) and relative rhythm (22%). These
+        weights are design choices. Loudness, background noise and vocal tone can affect the
+        result. The sample collection is small and the score has no calibration against human
+        judgments.
+      </p>
+      <h2>Browser runtime and type</h2>
+      <p>
+        <a href="https://onnxruntime.ai/">ONNX Runtime Web 1.22.0</a> ·
+        <a href="onnxruntime.txt">MIT license</a> · <a href="notices.txt">Third-party notices</a>.
+      </p>
+      <p>Manrope · <a href="manrope.txt">SIL Open Font License</a>.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+faster-whisper==1.2.1
+ctranslate2==4.9.4
+sentencepiece==0.2.3
+# Newer PyAV versions removed metadata_errors, used by faster-whisper 1.2.1.
+av==16.1.0
+numpy==2.5.5
+onnxruntime==1.32.0
