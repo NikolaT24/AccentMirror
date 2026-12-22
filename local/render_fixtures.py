@@ -36,9 +36,9 @@ READINGS = [
     ),
     (
         "Може ли да ми кажете колко е часът?",
-        "mˈoʒe li dɐ mi kˈaʒete kˈoɫko e tʃˈasət?",
-        "mˈouʒe li də mi kˈaʒetej kˈoɫkou e tʃˈasət?",
-        "mˈouʒej li də mi kəʒˈetej kˈoulkou ej tʃˈasat?",
+        "mˈoʒe li dɐ mi kˈaʒete kˈoɫko e tʃɐsˈət?",
+        "mˈouʒe li də mi kˈaʒetej kˈoɫkou e tʃəsˈət?",
+        "mˈouʒej li də mi kəʒˈetej kˈoulkou ej tʃəsˈat?",
     ),
 ]
 

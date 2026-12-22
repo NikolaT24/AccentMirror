@@ -1,0 +1,40 @@
+name: Render Bulgarian examples
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - local/render_fixtures.py
+      - local/requirements-voice.txt
+      - .github/workflows/voice.yml
+permissions:
+  contents: read
+jobs:
+  synthesize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: local
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install CPU voice and word alignment tools
+        run: python -m pip install -r requirements-voice.txt onnx==1.24.0
+      - name: Verify the voice and synthesize the guided examples
+        run: |
+          python render.py --download
+          python verify_voice.py -v
+          python render_fixtures.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bulgarian-examples
+          path: |
+            local/out/*.wav
+            local/out/timing.json
+          if-no-files-found: error
+          retention-days: 7

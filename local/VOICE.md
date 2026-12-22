@@ -37,6 +37,8 @@ These hand-written rules illustrate possible pronunciation changes. Some short p
 
 Four prompts use edited phoneme sequences in `render_fixtures.py` so their pronunciation and word boundaries can be inspected. Install the extra alignment dependency only if rebuilding the samples.
 
+The time question uses final stress in [часъ̀т](https://beron.mon.bg/leksema/f3eb1a55fe1cbd044383af3ba4180579) throughout. The **Render Bulgarian examples** workflow produces synthetic WAV files and their word boundaries together. Download its artifact or run these commands inside `local`.
+
 ```sh
 python -m pip install onnx==1.24.0
 python render_fixtures.py

@@ -145,6 +145,8 @@ def _respell(phones, strength):
         ipa = ipa.replace(source, target)
     ipa = re.sub(r"\btˈovɐ\b", "tovˈa", ipa)
     ipa = re.sub(r"\bvˈodɐ\b", "vodˈa", ipa)
+    # The definite singular часът carries stress on the article.
+    ipa = re.sub(r"\btʃˈas[əɐ]t\b", "tʃɐsˈət", ipa)
     if strength == 0:
         return ipa
 

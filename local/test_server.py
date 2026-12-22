@@ -26,6 +26,15 @@ def wav(frames=server.RATE, rate=server.RATE, channels=1):
     return output.getvalue()
 
 
+class PronunciationTests(unittest.TestCase):
+    def test_definite_hour_stress_and_word_boundaries(self):
+        for strength in range(3):
+            phones = render._respell("tʃˈasət? tʃˈasətɐ tʃˈas", strength)
+            self.assertEqual(phones.split()[0], ("tʃɐsˈət?" if strength == 0 else "tʃəsˈət?"))
+            self.assertIn("tʃˈasət", phones.split()[1])
+            self.assertEqual(phones.split()[2], "tʃˈas")
+
+
 class LocalServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
