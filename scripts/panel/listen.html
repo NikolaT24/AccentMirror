@@ -1,0 +1,38 @@
+<section id="intro">
+  <small id="source"></small>
+  <h1 data-bg="Чувате ли разлика?">Can you hear a difference?</h1>
+  <p data-bg="Ще чуете пет серии от по три записа. След всяко изречение на английски изберете кой от двата български записа е по-близък до начина, по който е произнесено то.">In five rounds, listen to an English sentence and two Bulgarian versions. Choose the version that best matches the way the English was spoken.</p>
+  <p data-bg="Използвайте слушалки на удобно за вас ниво на звука. Можете да слушате записите повторно.">Use headphones at a comfortable volume. Replay any clip as often as you like.</p>
+  <div class="checks">
+    <label><input id="eligible" type="checkbox" autocomplete="off"><span data-bg="Разбирам говорим английски и български и се съгласявам да участвам само веднъж.">I understand spoken English and Bulgarian and agree to take part only once.</span></label>
+    <label><input id="blind" type="checkbox" autocomplete="off"><span data-bg="Не знам кой метод е използван за A и B и не съм слушал(а) примерите с обозначения.">I have not heard the labelled examples or seen which method produced A or B.</span></label>
+  </div>
+  <button class="primary" id="start" disabled data-bg="Към записите">Start listening</button>
+  <p class="note" data-bg="Участието е доброволно. Можете да затворите страницата по всяко време. Накрая ще можете да запазите файл с отговорите, реда на записите, потвържденията, езика и кодовете на изследването и сесията. В него няма име или аудио. Вие решавате дали да го изпратите за анализ.">Participation is voluntary. Close the page to stop at any time. At the end you can save your answers, clip order, confirmations, language, study code and random session code. The file contains no name or audio. You decide whether to share it for analysis.</p>
+</section>
+<section id="round" hidden>
+  <small id="number" role="status"></small>
+  <div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <h2 tabindex="-1" id="question" data-bg="Кой български запис е по-близък до начина, по който е произнесено английското изречение?">Which Bulgarian version sounds closer to the way the English was spoken?</h2>
+  <button id="all" class="primary"></button>
+  <div class="grid thirds" id="clips">
+    <button id="english" data-bg="Английски">English</button>
+    <button id="left">A</button>
+    <button id="right">B</button>
+  </div>
+  <progress id="progress" value="0" max="1" aria-hidden="true"></progress>
+  <p class="note" id="hint" role="status"></p>
+  <div class="grid" id="votes" role="group" aria-labelledby="question">
+    <button id="a" disabled data-bg="Запис A">Version A</button>
+    <button id="b" disabled data-bg="Запис B">Version B</button>
+    <button id="tie" disabled data-bg="Не долавям разлика">No clear difference</button>
+    <button id="neither" disabled data-bg="Нито един">Neither</button>
+  </div>
+</section>
+<section id="done" hidden>
+  <small data-bg="5 от 5">5 of 5</small>
+  <h1 id="thanks" tabindex="-1" data-bg="Благодарим ви!">Thank you!</h1>
+  <p data-bg="Запазете отговорите си и върнете получения JSON файл на организатора. Страницата не изпраща нищо автоматично. Ако я затворите, преди да запазите файла, ще загубите отговорите си.">Save the answers and return the downloaded JSON file to the organizer. Nothing is sent automatically. Closing this page before saving will discard your answers.</p>
+  <button class="primary" id="save" data-bg="Запазване на отговорите">Save my answers</button>
+  <p id="saved" class="note" role="status"></p>
+</section>

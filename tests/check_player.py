@@ -11,6 +11,7 @@ from threading import Thread
 import wave
 
 from playwright.sync_api import sync_playwright
+from check_panel import check_panel
 
 PROJECT = Path(__file__).resolve().parents[1]
 DEMO = PROJECT / "dist" / "audio" / "demo"
@@ -221,6 +222,7 @@ if __name__ == "__main__":
                 f"--use-file-for-fake-audio-capture={fixture}",
             ],
         )
+        check_panel(browser)
         for width in (320, 390, 1280):
             page = browser.new_page(viewport={"width": width, "height": 800})
             check_page(page, url)

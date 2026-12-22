@@ -1,0 +1,34 @@
+<section>
+  <small id="source"></small>
+  <h1 data-bg="Какво чуват слушателите?">What did listeners hear?</h1>
+  <p data-bg="Добавете върнатите JSON файлове от едно и също изследване. Данните се обработват само на това устройство.">Add the returned JSON files from this study. Processing stays on this device.</p>
+  <label class="picker"><span data-bg="Добавяне на отговори">Add responses</span>
+    <input type="file" id="files" accept=".json,application/json" multiple>
+  </label>
+  <div class="grid">
+    <button id="export" disabled data-bg="Запазване на обобщението">Save summary</button>
+    <button id="clear" disabled data-bg="Изчистване">Clear</button>
+  </div>
+  <p class="note" role="status" id="status"></p>
+  <div class="metric"><strong id="count">0</strong><span data-bg="Приети сесии">Accepted sessions</span></div>
+  <p id="empty" data-bg="Все още няма валидни отговори за това изследване.">No valid responses for this study yet.</p>
+  <div id="findings" hidden>
+    <h2 data-bg="Предпочитания по слушатели">Listener preferences</h2>
+    <p data-bg="За всяка сесия сравняваме броя избори на Personal и Rhythm в четирите различни двойки. При равенство сесията остава без предпочитание.">Each session contributes one outcome based on which method was chosen more often across the four different pairs. Equal counts give no preference.</p>
+    <div id="primary"></div>
+    <p class="note" data-bg="Делът на Personal се изчислява само сред сесиите с изразено предпочитание. Той не измерва точността на възпроизвеждане на акцент. Приема се, че всеки участва веднъж. Нова сесия на същия човек не може да бъде разпозната.">Personal share covers only sessions with a preference. It does not measure accent accuracy. The analysis assumes one session per person. A repeat visitor with a new session cannot be detected.</p>
+    <h2 data-bg="Отговори по изречения">Answers by sentence</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>№</th><th>Personal</th><th>Rhythm</th><th data-bg="Без разлика">Alike</th><th data-bg="Нито един">Neither</th></tr></thead>
+      <tbody id="prompts"></tbody>
+    </table></div>
+    <h2 data-bg="Контролна двойка">Identical pair</h2>
+    <p id="control"></p>
+    <p class="note" data-bg="По-долу са резултатите само от сесиите с отговор „Не долавям разлика“ при два еднакви записа. Контролната двойка не участва в изчисленията на предпочитанията.">This second analysis only includes sessions reporting no clear difference on the identical pair. The control itself never contributes to a preference.</p>
+    <div id="sensitivity"></div>
+  </div>
+  <div id="rejects" hidden>
+    <h2 data-bg="Изключени файлове">Excluded files</h2>
+    <div id="exclusions"></div>
+  </div>
+</section>

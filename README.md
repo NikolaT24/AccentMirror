@@ -42,6 +42,16 @@ The test compares Personal with Rhythm only. Both use the same voice, duration a
 
 Closing the dialog discards the responses. You can first save a JSON file with the prompt number, source type, order and choices. It contains no recording, transcript, filename or listener identifier. The app never sends responses to a server. Multiple phrases from one recording are related observations, so the counts cannot be treated as independent listener ratings.
 
+## Run a listening study
+
+Create a self-contained English and Bulgarian test and a separate results page with Node 22 or newer.
+
+```sh
+node scripts/build-panel.mjs --out ../synthetic-pilot
+```
+
+Give volunteers **AccentMirror-Listen.html**. Keep **AccentMirror-Results.html** to open returned JSON files offline. The pilot uses synthetic examples. The [study guide](LISTENER_STUDY.md) describes how to build a separate panel with a consenting speaker, protect recordings and interpret the results. Each session contributes at most one preference across four sentences. An identical comparison is reported separately.
+
 ## How it works
 
 1. A browser audio worklet captures mono audio. The studio resamples to 22,050 Hz, removes exact digital silence at both edges before placing analysis frames, removes DC offset and quiet margins, and checks duration, clipping and signal variation.
@@ -74,7 +84,7 @@ Run the release checks with Node 22 or newer and Python 3.12.
 sh tests/test-release.sh
 ```
 
-The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. For the Chrome layout, blind listening, synthetic microphone, cancellation and WAV download checks, install Python Playwright and Chrome or Chromium and run `python tests/check_player.py`.
+The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. For the Chrome layout, blind listening, offline study, synthetic microphone, cancellation and WAV download checks, install Python Playwright and Chrome or Chromium and run `python tests/check_player.py`.
 
 After changing the English clips, run `node scripts/index-voices.mjs`. Rebuild all paired example audio and phrase boundaries with `node tests/engine.mjs --demos`, then refresh the comparison files with `node scripts/score-demo.mjs`. Regeneration can vary because the voice model samples noise.
 
