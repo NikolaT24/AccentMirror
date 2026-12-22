@@ -23,6 +23,19 @@ const view = (name) => {
 const names = ['plain', 'light', 'stronger', 'rhythm', 'personal']
 const demo = (id, level) => assets('audio/demo/' + id + (level === 'en' ? '' : '-' + level) + '.wav')
 const decode = bytes => readWav(new Uint8Array(bytes).buffer)
+function togglePitch(enabled) {
+  assert(!byId('pitchOption').hidden)
+  byId('followPitch').checked = enabled
+  byId('followPitch').onchange()
+}
+
+async function pitchExport() {
+  assert.match(byId('pitchStatus').textContent, /Following the English pitch/)
+  byId('save').click()
+  const { filename, blob } = downloads.at(-1)
+  assert.equal(filename, 'AccentMirror-sample-light-intonation-simulated-bg.wav')
+  return readWav(await blob.arrayBuffer())
+}
 
 async function checkExport(id, level) {
   // A click can start an asynchronous fetch. Wait only while the loading panel is visible.
@@ -50,6 +63,8 @@ async function checkExport(id, level) {
 
 afterEach(() => {
   byId('reset').click()
+  byId('followPitch').checked = false
+  byId('startMode').value = 'auto'
   view('start')
   for (const { url } of downloads) assert.equal(resolveObjectURL(url), undefined)
   downloads.length = 0
@@ -74,6 +89,7 @@ for (const [i] of lines.entries()) {
     for (const n of [3, 1, 2, 4]) {
       mode(n).click()
       await checkExport(id, n)
+      assert.equal(byId('pitchOption').hidden, n !== 1)
     }
     byId('play').click()
     assert.equal(byId('play').getAttribute('aria-label'), 'Play audio')
@@ -91,6 +107,82 @@ for (const [i] of lines.entries()) {
     assert(byId('scores').hidden)
   })
 }
+
+test('Light follows intonation only on request, preserving every original export', async () => {
+  phrase(1)
+  byId('startMode').value = 'light'
+  await byId('sample').click()
+  assert.equal(byId('followPitch').checked, false)
+  await checkExport(1, 1)
+  togglePitch(true)
+  const adjusted = await pitchExport()
+  const original = decode(await demo(1, 1))
+  assert.equal(adjusted.length, original.length)
+  assert(adjusted.some((x, i) => Math.abs(x - original[i]) > 1 / 32768))
+  togglePitch(false)
+  await checkExport(1, 1)
+  togglePitch(true)
+  assert.deepEqual(await pitchExport(), adjusted)
+  for (const [key, level] of [['en', 'en'], ['0', 0]]) {
+    await tab(key).click()
+    assert(byId('pitchOption').hidden)
+    await checkExport(1, level)
+  }
+  await tab('mirror').click()
+  assert.deepEqual(await pitchExport(), adjusted)
+  for (const n of [2, 3, 4]) {
+    mode(n).click()
+    await checkExport(1, n)
+    assert(byId('pitchOption').hidden)
+  }
+  assert(!byId('pairs').hidden)
+  byId('reset').click()
+  assert(byId('pitchOption').hidden)
+  await byId('sample').click()
+  assert(byId('followPitch').checked)
+  assert.deepEqual(await pitchExport(), adjusted)
+})
+
+test('missing timing or uncertain matching leaves only original Light', async t => {
+  phrase(1)
+  byId('startMode').value = 'light'
+  byId('followPitch').checked = true
+  const fetch = globalThis.fetch
+  t.after(() => { globalThis.fetch = fetch })
+  for (const missing of [true, false]) {
+    globalThis.fetch = async path => {
+      if (missing && path.endsWith('/light-regions.json')) return new Response(null, { status: 404 })
+      if (!missing && path.endsWith('/regions.json')) {
+        const [meta] = JSON.parse(await assets(path))
+        return Response.json([{ ...meta, scores: [], suggested: 3 }])
+      }
+      return fetch(path)
+    }
+    await byId('sample').click()
+    assert(byId('pitchOption').hidden)
+    await checkExport(1, 1)
+    byId('reset').click()
+  }
+})
+
+test('unvoiced input reports no adjustment and preserves the Light filename', async t => {
+  phrase(1)
+  byId('startMode').value = 'light'
+  const fetch = globalThis.fetch
+  t.after(() => { globalThis.fetch = fetch })
+  globalThis.fetch = async path => {
+    if (path === 'audio/demo/1.wav') {
+      const silent = await assets(path)
+      silent.fill(0, 44)
+      return new Response(silent)
+    }
+    return fetch(path)
+  }
+  await byId('sample').click()
+  togglePitch(true)
+  assert.match(byId('pitchStatus').textContent, /original Light/)
+  await checkExport(1, 1)
+})
 
 test('cancel discards a late sample response', async () => {
   const load = byId('sample').click()
@@ -143,12 +235,14 @@ test('Light renders first, then Rhythm and Personal share a single comparison', 
     assert.equal(data.rhythm, undefined)
     assert.deepEqual(data.regions, [])
   } else {
-    worker.onmessage({ data: { ...meta, level: 1, regions: [], audio: decode(await demo(2, 1)) } })
+    const lightRegions = JSON.parse(await assets('audio/demo/light-regions.json'))[1]
+    worker.onmessage({ data: { ...meta, level: 1, regions: [], lightRegions, audio: decode(await demo(2, 1)) } })
   }
   view('listen')
   assert(!byId('personal').hidden)
   assert(byId('pairs').hidden)
   assert.equal(mode(1).getAttribute('aria-pressed'), 'true')
+  assert(!byId('pitchOption').hidden)
   mode(3).click()
   assert.equal(worker.sent[1].level, 3)
   if (worker.thread) {
@@ -162,11 +256,13 @@ test('Light renders first, then Rhythm and Personal share a single comparison', 
   }
   view('listen')
   assert(!byId('pairs').hidden)
+  assert(byId('pitchOption').hidden)
   assert(!byId('blindOpen').hidden)
   assert.equal(all('#segments button').length, lines[1].enCuts.length - 1)
   mode(4).click()
   assert.equal(mode(4).getAttribute('aria-pressed'), 'true')
   mode(1).click()
+  assert(!byId('pitchOption').hidden)
   assert.equal(worker.sent.length, 2)
   assert.equal(choice.value, 'light')
 })
@@ -279,9 +375,12 @@ test('blind-first bypasses labelled autoplay, requires completed clips and relea
     byId('blindFirst').checked = false
   })
   phrase(1)
+  byId('startMode').value = 'light'
+  byId('followPitch').checked = true
   byId('blindFirst').checked = true
   await byId('sample').click()
   assert(byId('blind').open)
+  assert(byId('pitchOption').hidden)
   assert.equal(played.length, 0)
   const answers = all('[data-answer]')
   assert(answers.every(b => b.disabled))

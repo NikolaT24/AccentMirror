@@ -259,6 +259,45 @@ export const voices = [
   ['scot/b/', 'Edinburgh B'],
 ]
 
+// A recording of the same fragment twice can match one half of a sentence
+// very closely. Check for near-duplicate halves, allowing one frame of drift.
+function repeatsHalf(frames) {
+  const half = Math.round(frames.length / 2)
+  for (let shift = half - 1; shift <= half + 1; shift++) {
+    let similarity = 0
+    for (let i = shift; i < frames.length; i++) {
+      const a = frames[i].c,
+        b = frames[i - shift].c
+      for (let k = 0; k < a.length; k++) similarity += a[k] * b[k]
+    }
+    if (similarity / (frames.length - shift) > 0.68) return true
+  }
+  return false
+}
+
+// Inspect the winning alignment on a separate speech-only clock. Pauses
+// should neither count as missing words nor fill gaps in a partial reading.
+// Keep the original alignment for all scores and playback timing.
+function coversSentence(input, ref) {
+  const active = (sample) => ({
+    ...sample,
+    frames: sample.frames.filter((f) => f.energy >= 0.2).map((f, t) => ({ ...f, t })),
+  })
+  const x = active(input),
+    y = active(ref)
+  const window = 12
+  if (x.frames.length < window || y.frames.length < window || repeatsHalf(x.frames)) return false
+  const { map, sound } = align(x, y)
+  // A quarter-second of the prompt should not collapse to just one or
+  // two frame intervals. Allow substantial local variation in speaking rate.
+  for (let i = window - 1; i < map.length; i++) {
+    if (Math.round(map[i]) - Math.round(map[i - window + 1]) < 3) return false
+  }
+  // A reversed reading can still beat unrelated prompts on global score.
+  const backwards = align({ ...x, frames: x.frames.slice().reverse() }, y)
+  return backwards.sound <= sound + 2
+}
+
 // A weak match should still let the user hear a simulation. Suppress the
 // optional score instead of pretending this alignment is speech recognition.
 export function compare(input, candidates, selected) {
@@ -269,7 +308,11 @@ export function compare(input, candidates, selected) {
   const alternative = ranks.find((r) => r.id !== selected)
   const ratio = (input.end - input.start) / (best.ref.end - best.ref.start)
   const reliable =
-    best.score >= 72 && best.score >= alternative.score + 2 && ratio > 0.52 && ratio < 1.85
+    best.score >= 72 &&
+    best.score >= alternative.score + 2 &&
+    ratio > 0.52 &&
+    ratio < 1.85 &&
+    coversSentence(input, best.ref)
   const scores = reliable
     ? ranks
         .filter((r) => r.id === selected)

@@ -8,9 +8,10 @@ ort.env.wasm.wasmPaths = resolve('dist/engine') + '/'
 const load = async (name) => new Uint8Array(await fs.readFile('dist/' + name))
 const studio = await makeStudio(ort, load, (msg) => console.log(msg))
 const metadata = []
+const lightMetadata = []
 for (const id of [1, 2, 3, 4]) {
   const x = readWav((await load('audio/demo/' + id + '.wav')).buffer)
-  const { suggested, scores, render, regions } = await studio.analyze(x, id)
+  const { suggested, scores, render, regions, lightRegions } = await studio.analyze(x, id)
   console.log({ id, suggested, best: scores[0] })
   assert.equal(suggested, 4)
   let personal
@@ -22,6 +23,10 @@ for (const id of [1, 2, 3, 4]) {
     assert(y.every((v) => Number.isFinite(v) && Math.abs(v) <= 1))
     assert(y.some((v) => Math.abs(v) > 0.1))
     if (level === 4) personal = y
+    if (level === 1) {
+      assert.equal(lightRegions.at(-1).output[1], y.length)
+      lightMetadata.push(lightRegions)
+    }
     if (level === 3) {
       assert.equal(y.length, personal.length)
       assert.equal(regions.at(-1).output[1], y.length)
@@ -33,5 +38,7 @@ for (const id of [1, 2, 3, 4]) {
       await fs.writeFile('dist/audio/demo/' + id + '-' + level + '.wav', new Uint8Array(wav(y)))
   }
 }
-if (process.argv.includes('--demos'))
+if (process.argv.includes('--demos')) {
   await fs.writeFile('dist/audio/demo/regions.json', JSON.stringify(metadata) + '\n')
+  await fs.writeFile('dist/audio/demo/light-regions.json', JSON.stringify(lightMetadata) + '\n')
+}

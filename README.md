@@ -30,7 +30,9 @@ For your own sentences, install the optional [free speech service](local/LOCAL_S
 
 Under **Start mode**, choose **Light**, **Rhythm only** or **Stronger** to hear that version first for guided samples and confident matches. Your browser saves only the mode name when local storage is available. Choose **Auto** to clear that preference and start confident matches in **Personal**. Changing playback after a take leaves the preference alone. Free speech and uncertain matches start with Rhythm only. Starting a blind comparison bypasses the preference.
 
-Select **Personal** or **Rhythm only** on a confident match to hear the comparison phrase by phrase. Tap an individual part to replay it. The initial selection highlights the group with the largest estimated tone adjustment. The excerpts use short fades and level matching. **Save full WAV** exports the selected main recording. Use your own voice and label simulations when sharing.
+In **Light**, switch on **Follow my intonation** to hear how the English pitch rises and falls carry over to Bulgarian. Switch it off to compare the exact same rendering without the adjustment. The option starts off on each page load and requires a confident guided match. The studio keeps the original playback if the pitch is unclear or already close. **Save full WAV** exports what you hear, with `light-intonation` in the filename when an adjustment was applied.
+
+Select **Personal** or **Rhythm only** on a confident match to hear the comparison phrase by phrase. Tap an individual part to replay it. The initial selection highlights the group with the largest estimated tone adjustment. The excerpts use short fades and level matching. Use your own voice and label simulations when sharing.
 
 ## Listen without labels
 
@@ -62,13 +64,17 @@ Give volunteers **AccentMirror-Listen.html**. Keep **AccentMirror-Results.html**
 4. OpenVoice V2 estimates the speaker characteristics. For the timing control, the worker stretches the converted Bulgarian representation before decoding. It reuses that audio for Personal so the two versions have identical timing and a common neural rendering.
 5. For Personal, the worker measures local differences between the aligned English spectra in 14 overlapping frequency bands. It subtracts the median difference in each band across active frames to reduce persistent microphone and voice effects. It smooths the residuals and limits the adjustment to ±5 dB per band before energy normalization. Tiny changes are suppressed. For near-identical copies of the reference, an additional waveform check suppresses diffuse noise after aligning the delay and gain. This check is specific to copies of the same signal. Independent readings can still differ because of background noise. The studio maps each group by relative time, applies the response to overlapping windows of Bulgarian speech and reconstructs the waveform with the original spectral phases.
 
-The transferred quantity is a change in frequency balance. This method cannot establish that a specific consonant was substituted, identify a native language or determine a listener’s reaction. A different microphone, background noise and alignment errors can all change the result. Light and Stronger demonstrate separate [handwritten pronunciation rules](local/VOICE.md).
+Personal transfers changes in frequency balance. Light and Stronger demonstrate separate [handwritten pronunciation rules](local/VOICE.md). None of these methods can establish that a specific consonant was substituted, identify a native language or determine a listener’s reaction. A different microphone, background noise and alignment errors can all change the result.
+
+### Following intonation in Light
+
+The [pitch tracker](dist/intonation.mjs) estimates periodicity using a [YIN-style difference function](https://pubmed.ncbi.nlm.nih.gov/12002874/). It compares the two recordings in semitones relative to their own median pitches. Within each matched group, it pairs the voiced sections in order using Light's own timing. It skips short or unreliable sections and caps each correction at 3.5 semitones. A [pitch-synchronous overlap-add](https://praat.org/manual/overlap-add.html) step repositions short sections of the waveform without changing the length of the clip. English and Bulgarian can distribute stress over different syllables, so a rise can still land on the wrong syllable.
 
 ## Reading the percentage
 
 **Compare samples** shows acoustic similarity to each of nine synthetic readings of the selected prompt. The index combines 78% aligned sound similarity and 22% rhythm similarity. These weights are heuristic. A value of 90% describes a comparison with that clip. It has no calibrated interpretation as pronunciation accuracy, fluency or probability of sounding native.
 
-The comparison is hidden for a weak or ambiguous script match. The best reading must score at least 72%, lead every other script by two points and have a take-to-reference duration ratio between 0.52 and 1.85. Guided mode always plays the selected translation. The match does not verify each word. [Reference voices and limitations](scripts/english/ENGLISH_AUDIO.md)
+The comparison is hidden for a weak or ambiguous script match. The best reading must score at least 72%, lead every other script by two points and have a take-to-reference duration ratio between 0.52 and 1.85. A second check excludes pauses and looks for repeated halves, missing stretches of speech and a better fit in reverse. These checks can miss omissions or reject complete readings. Guided mode still plays the selected translation. The match does not verify each word. [Reference voices and limitations](scripts/english/ENGLISH_AUDIO.md)
 
 ## Data and credits
 
@@ -87,6 +93,11 @@ sh tests/test-release.sh
 ```
 
 The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. For the Chrome layout, blind listening, offline study, synthetic microphone, cancellation and WAV download checks, install Python Playwright and Chrome or Chromium and run `python tests/check_player.py`.
+
+Two focused checks also run as part of the release tests.
+
+- `node scripts/check-intonation.mjs` uses an independent autocorrelation estimator. It measures the change in median pitch between the first and last thirds of voiced frames. Both Bulgarian versions use the same frame positions. Across all 19 bundled phrase groups, the mean absolute difference from English falls from 3.097 to 1.635 semitones. Individual phrases can get worse. This measures a single feature of pitch movement.
+- `node --test tests/match-quality.test.mjs` checks complete readings, including voices omitted from the reference set, and deliberately corrupted audio. Adding the coverage check reduced scored corruptions from 350 to 30 out of 504. The same 464 of 472 complete examples passed. The eight missed examples had pauses. These are synthetic regression cases with repeated voices and prompts.
 
 After changing the English clips, run `node scripts/index-voices.mjs`. Rebuild all paired example audio and phrase boundaries with `node tests/engine.mjs --demos`, then refresh the comparison files with `node scripts/score-demo.mjs`. Regeneration can vary because the voice model samples noise.
 

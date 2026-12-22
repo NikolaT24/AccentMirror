@@ -51,6 +51,7 @@ self.onmessage = async ({ data: { x, id, level } }) => {
     const transfer = [audio, rhythm, personal].filter(Boolean).map(clip => clip.buffer)
     postMessage({
       level, audio, labels, rhythm, personal,
+      lightRegions: level === 1 ? session.lightRegions : undefined,
       suggested: session.suggested, scores: session.scores, regions: session.regions,
     }, transfer)
   } catch (e) {

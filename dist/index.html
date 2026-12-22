@@ -197,6 +197,13 @@
               <button data-level="3">Rhythm only</button>
               <button data-level="1">Light</button><button data-level="2">Stronger</button>
             </div>
+            <div id="pitchOption" hidden>
+              <label>
+                <input id="followPitch" type="checkbox" autocomplete="off" aria-describedby="pitchStatus" />
+                Follow my intonation
+              </label>
+              <p id="pitchStatus" role="status"></p>
+            </div>
           </div>
           <section id="pairs" hidden aria-labelledby="pairsTitle">
             <div class="pairhead">
@@ -309,6 +316,11 @@
         consonant changes. Choose a <strong>Start mode</strong> to hear a particular version first
         on guided takes. Auto starts with Personal when available. Free speech and uncertain
         matches start with Rhythm only. A blind comparison takes priority over this setting.
+      </p>
+      <p>
+        In a matched <strong>Light</strong> reading, turn on <strong>Follow my intonation</strong>
+        to bring some of the English pitch rises and falls into Bulgarian. Switch it off to
+        replay the original Light version. This choice lasts until you reload or close the page.
       </p>
       <p>
         <strong>Plain Bulgarian</strong> uses the same voice model with the original Bulgarian

@@ -1,5 +1,6 @@
 import { canCompare, closeComparison, openComparison } from './listener.mjs'
 import { sequence } from './excerpts.mjs'
+import { followIntonation } from './intonation.mjs'
 import { SR, lines, clamp } from './speech.mjs'
 import { readWav, wav } from './wav.mjs'
 import { attach, listen, meter, plot } from './visual.mjs'
@@ -76,6 +77,8 @@ function reset(focus = true) {
   $('file').value = ''
   $('spoken').textContent = ''
   $('caption').textContent = ''
+  show($('pitchOption'), false)
+  $('pitchStatus').textContent = ''
   $('track').getContext('2d').clearRect(0, 0, $('track').width, $('track').height)
   chosen = 'mirror'
   intensity = 1
@@ -167,6 +170,17 @@ async function example(path) {
   if (!r.ok) throw Error('The sample is unavailable. Check your connection and try again.')
   return r.arrayBuffer()
 }
+async function sampleMode(level) {
+  const prompt = id
+  const [data, lightRegions] = await Promise.all([
+    example(prompt + '-' + level + '.wav'),
+    // Missing optional timings should never prevent original Light playback.
+    level === 1 ? example('light-regions.json')
+      .then(bytes => JSON.parse(new TextDecoder().decode(bytes))[prompt - 1])
+      .catch(() => null) : null,
+  ])
+  return { audio: readWav(data), lightRegions }
+}
 $('sample').onclick = async () => {
   const token = ++job
   busy('Loading the sample…', 'A synthetic speaker reads the selected phrase.')
@@ -177,7 +191,7 @@ $('sample').onclick = async () => {
       example(id + '-4.wav'),
       example(id + '-3.wav'),
       example('regions.json'),
-      level === 1 || level === 2 ? example(id + '-' + level + '.wav') : null,
+      level === 1 || level === 2 ? sampleMode(level) : null,
     ])
     if (token !== job) return
     take = {
@@ -187,7 +201,10 @@ $('sample').onclick = async () => {
       labels: sentence(id),
       ...JSON.parse(new TextDecoder().decode(data))[id - 1],
     }
-    if (preset) take.clips[level] = readWav(preset)
+    if (preset) {
+      take.clips[level] = preset.audio
+      take.lightRegions = preset.lightRegions
+    }
     intensity = level ?? take.suggested
     ready()
   } catch (e) {
@@ -396,6 +413,7 @@ function processTake(x, sample = false) {
       if (data.rhythm) take.clips[3] = data.rhythm
       if (data.personal) take.clips[4] = data.personal
       if (data.regions) take.regions = data.regions
+      if (level === 1) take.lightRegions = data.lightRegions
       take.suggested = suggested
       take.clips[level] = audio
       take.scores = scores
@@ -447,9 +465,10 @@ async function select(next) {
   busy('Creating your comparison…')
   if (take.precomputed) {
     try {
-      const data = await example(id + '-' + level + '.wav')
+      const { audio, lightRegions } = await sampleMode(level)
       if (token !== job) return
-      take.clips[level] = readWav(data)
+      take.clips[level] = audio
+      if (level === 1) take.lightRegions = lightRegions
       playChoice()
     } catch (e) {
       if (token === job) fail(e)
@@ -462,6 +481,36 @@ for (const button of all('[data-level]'))
     intensity = +button.dataset.level
     select('mirror')
   }
+
+const followPitch = $('followPitch')
+followPitch.checked = false
+followPitch.onchange = () => {
+  if (take && !$('pitchOption').hidden) select('mirror')
+}
+
+function playbackAudio() {
+  const original = take.clips[key()]
+  const eligible = key() === 1 && id && take.scores.length && take.suggested === 4 &&
+    Array.isArray(take.lightRegions) && take.lightRegions.some(r => r?.usable)
+  show($('pitchOption'), eligible)
+  const status = $('pitchStatus')
+  if (!eligible) {
+    status.textContent = ''
+    return original
+  }
+  if (!followPitch.checked) {
+    status.textContent = 'Try the rises and falls from the English recording.'
+    return original
+  }
+  // Keep the original Light clip intact across toggles, exports and comparisons.
+  take.intonation ??= followIntonation(take.clips.en, original, take.lightRegions)
+  if (!take.intonation.applied) {
+    status.textContent = 'No reliable pitch adjustment. Playing the original Light version.'
+    return original
+  }
+  status.textContent = 'Following the English pitch where the voice is clear.'
+  return take.intonation.audio
+}
 
 function playChoice(autoplay = true) {
   view('listen')
@@ -497,7 +546,7 @@ function playChoice(autoplay = true) {
           ? 'The phrase match is uncertain. This uses a preset pronunciation and approximate timing.'
           : !id
             ? 'Check the English transcript and Bulgarian translation. The voice and sound changes are approximate.'
-            : 'A preset pronunciation example with the recording’s timing. Switch to Personal to hear measured changes.'
+            : 'A preset pronunciation example with timing from the English recording.'
   show($('strength'), chosen === 'mirror')
   show($('pairs'), !!take.clips[4] && chosen === 'mirror' && [3, 4].includes(intensity))
   const badge = document.querySelector('#listen .lang')
@@ -507,7 +556,7 @@ function playChoice(autoplay = true) {
     button.setAttribute('aria-pressed', String(button.dataset.take === chosen))
   for (const button of all('[data-level]'))
     button.setAttribute('aria-pressed', String(+button.dataset.level === intensity))
-  current = take.clips[key()]
+  current = playbackAudio()
   url = URL.createObjectURL(new Blob([wav(current)], { type: 'audio/wav' }))
   player.src = url
   player.load()
@@ -562,7 +611,9 @@ $('seek').oninput = (e) => {
 }
 $('save').onclick = () => {
   const link = document.createElement('a')
-  const variant = ['plain', 'light', 'stronger', 'rhythm', 'personal'][Number(key())]
+  const withPitch = key() === 1 && take.intonation?.applied && current === take.intonation.audio
+  const variant = withPitch ? 'light-intonation'
+    : ['plain', 'light', 'stronger', 'rhythm', 'personal'][Number(key())]
   link.download =
     'AccentMirror-' +
     (take.sample ? 'sample-' : '') +

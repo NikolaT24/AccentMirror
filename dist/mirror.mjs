@@ -70,6 +70,7 @@ export async function makeStudio(ort, load, report) {
     let plainCode, rhythm
     const cuts = []
     const regions = []
+    const lightRegions = []
     const render = async (level) => {
       if (!Number.isInteger(level) || level < 0 || level > 4)
         throw Error('Choose a valid playback mode.')
@@ -114,12 +115,23 @@ export async function makeStudio(ort, load, report) {
         const offset = (pos - first) * 256
         audio.set(y.subarray(offset, offset + 320 * 256), pos * 256)
       }
+      if (level === 1 && matched) {
+        // Light has its own word durations. Using the timing control's cuts
+        // here would transfer pitch to the wrong syllables.
+        const edges = []
+        const light = finish(audio, pieces, edges)
+        lightRegions.length = 0
+        profile.forEach(({ input, usable }, i) => {
+          lightRegions.push({ input, usable, output: edges.slice(i, i + 2) })
+        })
+        return light
+      }
       if (level !== 3) return finish(audio, pieces)
       rhythm = finish(audio, pieces, cuts)
       if (profile.length) regions.push(...describeRegions(profile, cuts))
       return rhythm.slice()
     }
-    return { suggested, scores, render, regions }
+    return { suggested, scores, render, regions, lightRegions }
   }
   return { analyze }
 }

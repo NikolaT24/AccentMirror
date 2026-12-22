@@ -117,6 +117,7 @@ def check_blind(page):
     assert page.is_disabled("#startMode")
     page.click("#sample")
     page.wait_for_selector("#blind[open]")
+    assert page.is_hidden("#pitchOption")
     assert page.inner_text("#roundName") == "Full sentence"
     assert page.is_disabled('[data-answer="a"]')
     assert page.evaluate("document.querySelector('#blind').scrollWidth <= document.querySelector('#blind').clientWidth")
@@ -170,10 +171,25 @@ def check_start_mode(page):
     page.click("#sample")
     page.wait_for_selector('[data-level="1"][aria-pressed="true"]')
     assert page.is_visible("#personal")
+    assert page.is_visible("#followPitch") and not page.is_checked("#followPitch")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check_sample_download(page, "1", "light")
+    page.check("#followPitch")
+    assert "Following the English pitch" in page.inner_text("#pitchStatus")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with page.expect_download() as download:
+        page.click("#save")
+    assert download.value.suggested_filename == "AccentMirror-sample-light-intonation-simulated-bg.wav"
+    actual, original = pcm(download.value.path()), pcm(DEMO / "1-1.wav")
+    assert len(actual) == len(original)
+    assert max(abs(a - b) for a, b in zip(actual, original)) > 1
+    page.uncheck("#followPitch")
+    check_sample_download(page, "1", "light")
+    page.check("#followPitch")
     page.click("#personal")
     page.wait_for_selector('#personal[aria-pressed="true"]')
+    assert page.is_hidden("#pitchOption")
+    check_sample_download(page, "4", "personal")
     page.wait_for_selector("#segments button:first-child")
     assert page.locator("#segments button").count() == 6
     page.click("#reset")
@@ -182,7 +198,8 @@ def check_start_mode(page):
     assert page.evaluate("localStorage.getItem('accentmirror.startMode')") is None
     page.reload()
     assert mode.input_value() == "auto"
-    print("Guided start mode, blind override, Light export and Personal playback passed")
+    assert not page.is_checked("#followPitch")
+    print("Guided start mode, blind override, Light intonation and Personal playback passed")
 
 
 def check_page(page, url):
@@ -230,6 +247,13 @@ def check_page(page, url):
         assert page.locator("#segments button").count() == 6
         page.click('[data-level="3"]')
         page.wait_for_selector('[data-level="3"][aria-pressed="true"]')
+        page.click('[data-level="1"]')
+        page.wait_for_selector("#followPitch", timeout=120000)
+        page.check("#followPitch")
+        assert "Following the English pitch" in page.inner_text("#pitchStatus")
+        with page.expect_download() as download:
+            page.click("#save")
+        assert download.value.suggested_filename == "AccentMirror-light-intonation-simulated-bg.wav"
         page.click("#reset")
 
         # Prompt one is still selected. A different script must suppress both
@@ -242,6 +266,12 @@ def check_page(page, url):
         page.click("#details")
         assert page.is_visible("#scores") and "%" not in page.inner_text("#scores")
         assert page.locator(".scoreline").count() == 0
+        page.click('[data-level="1"]')
+        page.wait_for_selector('[data-level="1"][aria-pressed="true"]', timeout=120000)
+        assert page.is_hidden("#pitchOption")
+        with page.expect_download() as download:
+            page.click("#save")
+        assert download.value.suggested_filename == "AccentMirror-light-simulated-bg.wav"
         page.click("#reset")
         page.select_option("#startMode", "auto")
         print("Mismatched guided input passed")
