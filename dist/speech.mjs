@@ -51,9 +51,21 @@ export function spectrum(x) {
   return result
 }
 
-export function prepare(input, info) {
-  if (!input.length || input.length > SR * 15.1)
+// Remove digital padding before estimating DC or choosing the STFT grid.
+// Even a few silent samples can move the speech gate across a hop boundary
+// and change which alternate frames are compared. Keep interior pauses and
+// nonzero room tone for the existing activity detector.
+export function unpad(input) {
+  const first = input.findIndex((v) => v !== 0)
+  if (first < 0)
+    throw Error('Very little sound came through. Move closer to the microphone and try again.')
+  return input.subarray(first, input.findLastIndex((v) => v !== 0) + 1)
+}
+
+export function prepare(raw, info) {
+  if (!raw.length || raw.length > SR * 15.1)
     throw Error('Use an English clip up to 15 seconds long.')
+  const input = unpad(raw)
   const dc = mean(input)
   const x = input.map((v) => v - dc)
   const levels = make(Math.floor(x.length / HOP), (i) => rms(x.subarray(i * HOP, (i + 1) * HOP)))
@@ -69,7 +81,7 @@ export function prepare(input, info) {
   if (input.reduce((s, v) => s + (Math.abs(v) >= 0.999), 0) / input.length > 0.075)
     throw Error('The audio is clipping. Move away from the microphone and try again.')
   const offset = Math.max(0, start - 7) * HOP
-  if (info) info.offset = offset
+  if (info) info.offset = (input.byteOffset - raw.byteOffset) / raw.BYTES_PER_ELEMENT + offset
   const trimmed = x.slice(offset, (end + 8) * HOP)
   const loudMean = mean(loud)
   if (rms(loud.map((v) => v - loudMean)) / loudMean < 0.14)
@@ -103,7 +115,13 @@ const basis = Array.from({ length: 12 }, (_, i) =>
   make(bands, (j) => Math.cos((Math.PI * (j + 0.5) * (i + 1)) / bands)),
 )
 
-export function features(x, spec = spectrum(x)) {
+export function features(x, spec) {
+  // Reference files are indexed directly. A supplied spectrum already shares
+  // its coordinate system with the prepared samples.
+  if (!spec) {
+    x = unpad(x)
+    spec = spectrum(x)
+  }
   const n = spec.length / 513
   const levels = make(n, (i) => rms(x.subarray(i * HOP, (i + 1) * HOP)))
   const peak = Math.max(...levels)

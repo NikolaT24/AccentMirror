@@ -3,14 +3,17 @@ from array import array
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+import json
 import sys
 from shutil import which
+from tempfile import TemporaryDirectory
 from threading import Thread
 import wave
 
 from playwright.sync_api import sync_playwright
 
 PROJECT = Path(__file__).resolve().parents[1]
+DEMO = PROJECT / "dist" / "audio" / "demo"
 sys.path.insert(0, str(PROJECT / "local"))
 from server import Handler
 
@@ -37,10 +40,111 @@ def pcm(path):
         return samples
 
 
+def microphone_fixture(path):
+    """Pad the demo so device startup and a late stop cannot cut or repeat speech."""
+    with wave.open(str(DEMO / "1.wav"), "rb") as source, wave.open(str(path), "wb") as target:
+        target.setparams(source.getparams())
+        second = source.getframerate() * source.getsampwidth() * source.getnchannels()
+        target.writeframes(bytes(second // 2))
+        target.writeframes(source.readframes(source.getnframes()))
+        target.writeframes(bytes(second * 12))
+
+
+def wait_for_take(page):
+    page.wait_for_selector('#listen:not([hidden]), #message:not([hidden])', timeout=120000)
+    assert page.is_visible("#listen"), page.inner_text("#message")
+
+
+def check_microphone(page, url):
+    # Chrome's fake device is the only input. Observe its real track lifecycle
+    # without replacing the stream or bypassing the AudioWorklet.
+    page.context.grant_permissions(["microphone"], origin=url.rstrip("/"))
+    page.evaluate("""() => {
+        const devices = navigator.mediaDevices
+        const open = devices.getUserMedia.bind(devices)
+        window.testTracks = []
+        devices.getUserMedia = async constraints => {
+            const stream = await open(constraints)
+            window.testTracks.push(...stream.getAudioTracks())
+            return stream
+        }
+    }""")
+    page.click("#mic")
+    page.wait_for_selector('#mic.record, #message:not([hidden])')
+    assert page.is_visible("#cancel"), page.inner_text("#message")
+    assert page.evaluate("testTracks[0].readyState") == "live"
+    # Use the studio's audio clock. The padded sentence ends before five seconds.
+    page.wait_for_function("""() => {
+        const stamp = document.querySelector('#time').textContent
+        return stamp.startsWith('0:') && stamp >= '0:05'
+    }""")
+    with page.expect_worker(lambda w: w.url.endswith("/voice-worker.mjs")):
+        page.click("#mic")
+    assert page.evaluate("testTracks[0].readyState") == "ended"
+    wait_for_take(page)
+    assert page.is_visible('#personal[aria-pressed="true"]')
+    page.click('[data-take="en"]')
+    with page.expect_download() as download:
+        page.click("#save")
+    captured = pcm(download.value.path())
+    assert len(captured) > 4 * 22050 and max(captured) > 1000
+    page.click("#reset")
+
+    page.click("#mic")
+    page.wait_for_selector("#mic.record")
+    assert page.evaluate("testTracks[1].readyState") == "live"
+    page.click("#cancel")
+    assert page.evaluate("testTracks[1].readyState") == "ended"
+    assert page.is_enabled("#mic") and page.is_visible("#actions")
+    assert page.is_hidden("#busy") and page.is_hidden("#message")
+    print("Synthetic microphone capture, worker, export and cancellation passed")
+
+
+def check_blind(page):
+    page.check("#blindFirst")
+    page.click("#sample")
+    page.wait_for_selector("#blind[open]")
+    assert page.inner_text("#roundName") == "Full sentence"
+    assert page.is_disabled('[data-answer="a"]')
+    assert page.evaluate("document.querySelector('#blind').scrollWidth <= document.querySelector('#blind').clientWidth")
+    page.click("#trialAll")
+    page.wait_for_selector('#trialAll[aria-pressed="true"]')
+    page.click("#trialAll")
+    assert page.is_disabled('[data-answer="a"]')
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#blind", state="hidden")
+    page.click("#reset")
+    if page.viewport_size["width"] == 390:
+        page.click("#sample")
+        page.wait_for_selector("#blind[open]")
+        rounds = int(page.inner_text("#roundNumber").split()[-1])
+        for i in range(rounds):
+            assert page.is_disabled('[data-answer="tie"]')
+            assert "Personal" not in page.inner_text("#blind")
+            assert "Rhythm only" not in page.inner_text("#blind")
+            page.click("#trialAll")
+            page.wait_for_selector('[data-answer="tie"]:enabled', timeout=20000)
+            page.click('[data-answer="tie"]')
+        assert page.inner_text("#sentenceResult") == "No clear difference"
+        with page.expect_download() as download:
+            page.click("#saveVotes")
+        result = json.loads(download.value.path().read_text())
+        assert result["source"] == "demo" and result["blindFirst"]
+        assert len(result["trials"]) == rounds
+        assert sum(t["type"] == "control" for t in result["trials"]) == 1
+        assert sum(r["count"] for r in result["phrases"]) == rounds - 2
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#blind", state="hidden")
+        page.click("#reset")
+        print("Blind comparison, cancellation and response export passed")
+    page.uncheck("#blindFirst")
+
+
 def check_page(page, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url)
+    check_blind(page)
     page.click("#sample")
     page.wait_for_selector('[data-level="4"][aria-pressed="true"]')
     page.click("#segments button:first-child")
@@ -69,7 +173,7 @@ def check_page(page, url):
         assert download.value.suggested_filename == f"AccentMirror-sample-{label}.wav"
         original = "1.wav" if level == "en" else f"1-{level}.wav"
         actual = pcm(download.value.path())
-        expected = pcm(PROJECT / "dist" / "audio" / "demo" / original)
+        expected = pcm(DEMO / original)
         assert len(actual) == len(expected)
         assert max(abs(a - b) for a, b in zip(actual, expected)) <= 1
 
@@ -83,21 +187,40 @@ def check_page(page, url):
     if page.viewport_size["width"] == 1280:
         # Exercise the actual decoder and speech worker using only the packaged
         # synthetic voice. Keep the physical microphone and user files untouched.
-        source = PROJECT / "dist" / "audio" / "demo" / "1.wav"
-        page.set_input_files("#file", str(source))
-        page.wait_for_selector('#listen:not([hidden]), #message:not([hidden])', timeout=120000)
-        assert page.is_visible("#listen"), page.inner_text("#message")
+        page.set_input_files("#file", str(DEMO / "1.wav"))
+        wait_for_take(page)
         assert page.is_visible("#personal")
         assert page.locator("#segments button").count() == 6
         page.click('[data-level="3"]')
         page.wait_for_selector('[data-level="3"][aria-pressed="true"]')
         page.click("#reset")
+
+        # Prompt one is still selected. A different script must suppress both
+        # the previous phrase comparison and unsupported similarity scores.
+        page.set_input_files("#file", str(DEMO / "4.wav"))
+        wait_for_take(page)
+        assert page.is_visible('[data-level="3"][aria-pressed="true"]')
+        assert page.is_hidden("#personal") and page.is_hidden("#pairs")
+        page.click("#details")
+        assert page.is_visible("#scores") and "%" not in page.inner_text("#scores")
+        assert page.locator(".scoreline").count() == 0
+        page.click("#reset")
+        print("Mismatched guided input passed")
+        check_microphone(page, url)
     assert not errors, errors
 
 
 if __name__ == "__main__":
-    with studio() as url, sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=which("google-chrome"))
+    with studio() as url, sync_playwright() as pw, TemporaryDirectory() as temp:
+        fixture = Path(temp).resolve() / "synthetic.wav"
+        microphone_fixture(fixture)
+        browser = pw.chromium.launch(
+            executable_path=which("google-chrome"),
+            args=[
+                "--use-fake-device-for-media-stream",
+                f"--use-file-for-fake-audio-capture={fixture}",
+            ],
+        )
         for width in (320, 390, 1280):
             page = browser.new_page(viewport={"width": width, "height": 800})
             check_page(page, url)

@@ -1,3 +1,4 @@
+import { canCompare, closeComparison, openComparison } from './listener.mjs'
 import { sequence } from './excerpts.mjs'
 import { SR, lines, clamp } from './speech.mjs'
 import { readWav, wav } from './wav.mjs'
@@ -55,6 +56,7 @@ function cleanPlayer() {
 }
 function reset(focus = true) {
   ++job
+  closeComparison()
   cleanPlayer()
   voice?.terminate()
   voice = null
@@ -110,6 +112,7 @@ function option(n) {
       item.setAttribute('aria-pressed', String(+item.dataset.value === id))
     message()
     show($('sample'), !!id)
+    show($('blindOption'), !!id)
     show(document.querySelector('#actions .rule'), !!id)
   }
   $('choices').append(button)
@@ -180,6 +183,7 @@ function stopInput() {
   icon($('mic'), 'mic')
   describe($('mic'), 'Start recording')
   $('change').disabled = false
+  $('blindFirst').disabled = false
   $('time').textContent = 'Up to 15 seconds'
   $('recordLabel').textContent = 'Tap to record'
   show($('actions'), true)
@@ -215,6 +219,7 @@ async function microphone() {
   $('recordLabel').textContent = 'Allow microphone access'
   $('mic').disabled = true
   $('change').disabled = true
+  $('blindFirst').disabled = true
   show($('actions'), false)
   show($('cancelarea'), true)
   const session = (recording = {})
@@ -374,8 +379,17 @@ function ready() {
   show($('scores'), false)
   fillScores()
   fillPairs()
-  playChoice()
+  show($('blindOpen'), canCompare(take))
+  const first = !!id && $('blindFirst').checked
+  playChoice(!first)
+  if (first && canCompare(take)) return openComparison(take, id, true)
+  if (first) message('No distinct matched pair was available. You can still play this take.')
   $('spoken').focus({ preventScroll: true })
+}
+$('blindOpen').onclick = () => {
+  player.pause()
+  stopReference()
+  openComparison(take, id, false)
 }
 const key = () => (chosen === 'mirror' ? intensity : chosen)
 async function select(next) {
@@ -403,7 +417,7 @@ for (const button of all('[data-level]'))
     select('mirror')
   }
 
-function playChoice() {
+function playChoice(autoplay = true) {
   view('listen')
   message()
   const english = chosen === 'en'
@@ -452,7 +466,7 @@ function playChoice() {
   player.src = url
   player.load()
   paint()
-  startPlayback()
+  if (autoplay) startPlayback()
 }
 function paint() {
   if (!current) return

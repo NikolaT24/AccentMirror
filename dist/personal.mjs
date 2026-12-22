@@ -1,6 +1,6 @@
 // Estimate local sound differences from a guided English reading. Coordinates
 // within translated phrase groups are approximate, not phoneme labels.
-import { SR, HOP, sec, clamp, spectrum, transform, rev, hann } from './speech.mjs'
+import { unpad, SR, HOP, sec, clamp, spectrum, transform, rev, hann } from './speech.mjs'
 
 const N = 1024
 const centers = [180, 370, 580, 820, 1100, 1430, 1800, 2220, 2710, 3280, 3980, 4820, 5840, 7100]
@@ -35,7 +35,7 @@ function envelope(s, hop) {
 
 function trajectory(spec, input, reference, match) {
   const { ref, map } = match
-  const target = spectrum(reference)
+  const target = spectrum(unpad(reference))
   const peak = Math.max(...input.levels)
   const frames = ref.frames.map((f, index) => {
     const t = Math.round(map[index])

@@ -119,6 +119,10 @@
             <div id="recordLabel">Tap to record</div>
             <div id="time">Up to 15 seconds</div>
           </div>
+          <label id="blindOption">
+            <input id="blindFirst" type="checkbox" />
+            Start with a blind comparison
+          </label>
           <div id="actions" class="actionbar">
             <button id="sample">
               <svg><use href="#i-play" /></svg>Try a sample
@@ -195,6 +199,9 @@
               <button data-part="4">Personal</button>
             </div>
             <p id="pairHint">Choose a phrase and listen for changes between the two Bulgarian versions.</p>
+            <button id="blindOpen" class="pill" aria-haspopup="dialog">
+              <svg><use href="#i-headphones" /></svg>Blind comparison
+            </button>
           </section>
           <div class="actionbar">
             <button id="save">
@@ -214,6 +221,49 @@
         ><svg><use href="#i-headphones" /></svg><span>Best with headphones</span>
       </div>
     </main>
+    <dialog id="blind" aria-labelledby="blindTitle">
+      <div class="dialogtop">
+        <h2 id="blindTitle">Blind comparison</h2>
+        <button class="close" aria-label="End comparison"><svg><use href="#i-x" /></svg></button>
+      </div>
+      <section id="trial">
+        <div class="trialTop">
+          <span id="roundName" role="status"></span>
+          <span id="roundNumber"></span>
+        </div>
+        <div class="trialText">
+          <div id="trialEn" lang="en"></div>
+          <div id="trialBg" lang="bg"></div>
+        </div>
+        <button id="trialAll" data-listen="all">
+          <svg><use href="#i-play" /></svg><span id="trialPlay">Play English → A → B</span>
+        </button>
+        <div class="trialRow" role="group" aria-label="Play one clip">
+          <button data-listen="en">English</button>
+          <button data-listen="a">Clip A</button>
+          <button data-listen="b">Clip B</button>
+        </div>
+        <p id="trialQuestion">Which Bulgarian clip sounds closer to the way the English was spoken?</p>
+        <div id="answers" role="group" aria-labelledby="trialQuestion">
+          <button data-answer="a">A</button>
+          <button data-answer="b">B</button>
+          <button data-answer="tie">No clear difference</button>
+          <button data-answer="neither">Neither</button>
+        </div>
+        <p id="trialNote" role="status">Listen to all three clips before choosing.</p>
+      </section>
+      <section id="trialSummary" hidden>
+        <p class="eyebrow">Full sentence</p>
+        <h3 id="sentenceResult" tabindex="-1"></h3>
+        <p id="sentenceKey"></p>
+        <h3>Phrase choices</h3>
+        <div id="phraseResults"></div>
+        <p id="controlResult"></p>
+        <p>These are one listener’s choices for this recording. They cannot establish accuracy.</p>
+        <button class="pill" id="saveVotes">Save responses as JSON</button>
+        <p class="trialSmall">Includes the prompt number, clip order and choices. No audio or personal details.</p>
+      </section>
+    </dialog>
     <dialog id="phrases" aria-labelledby="phrasesTitle">
       <div class="dialogtop">
         <h2 id="phrasesTitle">Choose a phrase</h2>
@@ -250,6 +300,13 @@
       <p>
         <strong>Plain Bulgarian</strong> uses the same voice model with the original Bulgarian
         sounds and timing. <strong>Original English</strong> plays your actual take.
+      </p>
+      <h3>Listen without labels</h3>
+      <p>
+        Select <strong>Start with a blind comparison</strong> before a guided recording or sample.
+        After the English take, you’ll hear two Bulgarian readings in random order. Listen to
+        the whole sentence and then shorter phrases. The labels appear after the last choice.
+        This option needs a reliable phrase match and two distinct readings.
       </p>
       <h3>What can it tell me?</h3>
       <p>

@@ -30,9 +30,21 @@ For your own sentences, install the optional [free speech service](local/LOCAL_S
 
 A confident guided match opens in **Personal**. Select a phrase pair to hear English, Rhythm only and Personal in sequence. Tap an individual part to replay it. The initial selection highlights the group with the largest estimated tone adjustment. The excerpts use short fades and level matching. **Save full WAV** exports the selected main recording. Use your own voice and label simulations when sharing.
 
+## Listen without labels
+
+For a fresh comparison, check **Start with a blind comparison** before recording or playing a sample. The app withholds labelled playback until you leave the comparison. You can also start from the phrase panel after listening normally.
+
+1. Play English, A and B in order or listen to each one separately. Each clip must play through before you can answer.
+2. Choose which Bulgarian version sounds closer to the way the English was spoken. Choose **No clear difference** if they sound alike, or **Neither** if both feel wrong.
+3. Listen to the full sentence first, then the shorter phrases. The app reveals the labels after your last choice.
+
+The test compares Personal with Rhythm only. Both use the same voice, duration and timing. For each pair, the player matches RMS levels and leaves peak headroom. It randomizes the labels, balances the two sides over phrase trials and inserts one identical pair. The summary keeps the whole sentence and the identical pair separate from phrase counts. Phrases with no measurable change are omitted. If there is no distinct pair, the studio offers ordinary playback.
+
+Closing the dialog discards the responses. You can first save a JSON file with the prompt number, source type, order and choices. It contains no recording, transcript, filename or listener identifier. The app never sends responses to a server. Multiple phrases from one recording are related observations, so the counts cannot be treated as independent listener ratings.
+
 ## How it works
 
-1. A browser audio worklet captures mono audio. The studio resamples to 22,050 Hz, removes DC offset and quiet margins, and checks duration, clipping and signal variation.
+1. A browser audio worklet captures mono audio. The studio resamples to 22,050 Hz, removes exact digital silence at both edges before placing analysis frames, removes DC offset and quiet margins, and checks duration, clipping and signal variation.
 2. The worker compares 12 normalized cepstral features and energy using constrained dynamic time warping. A 206 KB index represents the 36 synthetic reference clips. The closest waveform is loaded for the detailed comparison.
 3. English word groups are linked to Bulgarian groups by meaning. The transfer estimates local pace and emphasis on a clock that excludes long pauses, then adds excess silence near a quiet point in the output.
 4. OpenVoice V2 estimates the speaker characteristics. For the timing control, the worker stretches the converted Bulgarian representation before decoding. It reuses that audio for Personal so the two versions have identical timing and a common neural rendering.
@@ -62,8 +74,10 @@ Run the release checks with Node 22 or newer and Python 3.12.
 sh tests/test-release.sh
 ```
 
-The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. For a separate Chromium layout and download test, install Python Playwright and its Chromium build and run `python tests/check_player.py`.
+The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. For the Chrome layout, blind listening, synthetic microphone, cancellation and WAV download checks, install Python Playwright and Chrome or Chromium and run `python tests/check_player.py`.
 
 After changing the English clips, run `node scripts/index-voices.mjs`. Rebuild all paired example audio and phrase boundaries with `node tests/engine.mjs --demos`, then refresh the comparison files with `node scripts/score-demo.mjs`. Regeneration can vary because the voice model samples noise.
+
+For a reproducible line count on a clean checkout, run `python scripts/count_lines.py` or add `--files`. The source column excludes blank lines, comment-only lines and Python docstrings. It includes HTML and CSS. Bundled library code is listed separately. Audio, models, reference data and documentation are excluded.
 
 These checks use synthetic recordings. A useful next evaluation would recruit bilingual speakers and independent listeners, randomize control and Personal playback order, and report ratings on unseen speakers separately from the acoustic scores.

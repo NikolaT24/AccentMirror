@@ -188,3 +188,53 @@ test('regeneration sends numeric levels, reuses cached audio and terminates on r
   view('start')
   assert(byId('message').hidden)
 })
+
+test('blind-first bypasses labelled autoplay, requires completed clips and releases pending audio', async (t) => {
+  const BaseAudio = globalThis.Audio
+  const created = []
+  const played = []
+  const originalPlay = BaseAudio.prototype.play
+  BaseAudio.prototype.play = function () {
+    played.push(this)
+    return originalPlay.call(this)
+  }
+  globalThis.Audio = class extends BaseAudio {
+    constructor(url) {
+      super(url)
+      created.push(this)
+    }
+  }
+  t.after(() => {
+    globalThis.Audio = BaseAudio
+    BaseAudio.prototype.play = originalPlay
+    byId('blindFirst').checked = false
+  })
+  phrase(1)
+  byId('blindFirst').checked = true
+  await byId('sample').click()
+  assert(byId('blind').open)
+  assert.equal(played.length, 0)
+  const answers = all('[data-answer]')
+  assert(answers.every(b => b.disabled))
+  byId('trialAll').click()
+  const interrupted = created.at(-1), url = interrupted.src
+  byId('trialAll').click()
+  assert.equal(resolveObjectURL(url), undefined)
+  interrupted.onended()
+  assert(answers.every(b => b.disabled))
+  const buttons = all('.trialRow button')
+  for (const [i, button] of buttons.entries()) {
+    button.click()
+    created.at(-1).onended()
+    assert.equal(answers.every(b => b.disabled), i < 2)
+  }
+  answers[0].click()
+  assert(answers.every(b => b.disabled))
+  byId('trialAll').click()
+  const last = created.at(-1), pending = last.src
+  byId('reset').click()
+  assert(!byId('blind').open)
+  assert.equal(resolveObjectURL(pending), undefined)
+  last.onended()
+  assert.equal(byId('trialEn').textContent, '')
+})

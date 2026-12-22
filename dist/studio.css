@@ -897,3 +897,92 @@ a {
   #steps { gap: 1px; }
   #steps button { padding-inline: 5px; }
 }
+
+#blindOption {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin: -13px auto 12px;
+  min-height: 44px;
+  font-size: 0.88rem;
+  color: #b7c0d3;
+  cursor: pointer;
+}
+#blindFirst {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--teal);
+}
+#blindOpen {
+  font-size: 0.9rem;
+  min-height: 44px;
+  color: var(--teal);
+}
+#blind { text-align: center; }
+#blind .dialogtop { margin-bottom: 14px; }
+#blindTitle { font-size: 1.28rem; text-align: left; }
+#blind .close { flex: none; }
+.trialTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 0.86rem;
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+#roundNumber { font-variant-numeric: tabular-nums; }
+.trialText {
+  border-radius: 14px;
+  background: #101520;
+  padding: 16px;
+  margin-bottom: 16px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#trialEn { color: var(--teal); font-weight: 650; }
+#trialBg { color: #e0d5ff; margin-top: 6px; }
+#trialAll {
+  background: var(--teal);
+  color: #0e2225;
+  border-radius: 14px;
+  min-height: 48px;
+  width: 100%;
+  font-weight: 800;
+}
+.trialRow, #answers {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.trialRow { grid-template-columns: repeat(3, 1fr); }
+#answers { grid-template-columns: repeat(2, 1fr); }
+.trialRow button, #answers button {
+  min-height: 46px;
+  padding: 5px;
+  font-size: 0.9rem;
+  border: 1px solid #ffffff24;
+  border-radius: 12px;
+}
+.trialRow button[aria-pressed='true'], .trialRow button:hover,
+#answers button:enabled:hover {
+  border-color: var(--lav);
+  background: #46396177;
+}
+#answers button { background: #ffffff08; }
+#trialQuestion { color: var(--text); text-wrap: balance; margin-top: 22px; }
+#trialNote, .trialSmall { font-size: 0.84rem; margin-bottom: 0; }
+#trialSummary { text-align: left; }
+#trialSummary .eyebrow { margin-bottom: 6px; }
+#trialSummary #sentenceResult { margin: 0; color: var(--teal); font-size: 1.6rem; }
+#trialSummary p { font-size: 0.9rem; }
+#phraseResults div { display: flex; padding: 8px 0; justify-content: space-between; border-bottom: 1px solid var(--edge); }
+#phraseResults strong { color: var(--lav); }
+#saveVotes { margin-top: 2px; min-height: 44px; }
+@media (max-width: 380px) {
+  #blind { padding: 16px; }
+  #answers button { font-size: 0.85rem; }
+}
+#blind::backdrop { background: #080b12; backdrop-filter: none; }
