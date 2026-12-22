@@ -41,6 +41,17 @@ def pcm(path):
         return samples
 
 
+def check_sample_download(page, level, variant):
+    with page.expect_download() as download:
+        page.click("#save")
+    label = variant if level == "en" else variant + "-simulated-bg"
+    assert download.value.suggested_filename == f"AccentMirror-sample-{label}.wav"
+    original = "1.wav" if level == "en" else f"1-{level}.wav"
+    actual, expected = pcm(download.value.path()), pcm(DEMO / original)
+    assert len(actual) == len(expected)
+    assert max(abs(a - b) for a, b in zip(actual, expected)) <= 1
+
+
 def microphone_fixture(path):
     """Pad the demo so device startup and a late stop cannot cut or repeat speech."""
     with wave.open(str(DEMO / "1.wav"), "rb") as source, wave.open(str(path), "wb") as target:
@@ -103,6 +114,7 @@ def check_microphone(page, url):
 
 def check_blind(page):
     page.check("#blindFirst")
+    assert page.is_disabled("#startMode")
     page.click("#sample")
     page.wait_for_selector("#blind[open]")
     assert page.inner_text("#roundName") == "Full sentence"
@@ -139,13 +151,45 @@ def check_blind(page):
         page.click("#reset")
         print("Blind comparison, cancellation and response export passed")
     page.uncheck("#blindFirst")
+    assert page.is_enabled("#startMode")
+
+
+def check_start_mode(page):
+    mode = page.locator("#startMode")
+    assert mode.input_value() == "auto"
+    mode.select_option("light")
+    assert page.evaluate("localStorage.getItem('accentmirror.startMode')") == "light"
+    page.reload()
+    assert mode.input_value() == "light"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # Blind playback must still present the regular comparisons without
+    # replacing the mode chosen for the next labelled take.
+    check_blind(page)
+    assert mode.input_value() == "light"
+    page.click("#sample")
+    page.wait_for_selector('[data-level="1"][aria-pressed="true"]')
+    assert page.is_visible("#personal")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check_sample_download(page, "1", "light")
+    page.click("#personal")
+    page.wait_for_selector('#personal[aria-pressed="true"]')
+    page.wait_for_selector("#segments button:first-child")
+    assert page.locator("#segments button").count() == 6
+    page.click("#reset")
+    assert mode.input_value() == "light"
+    mode.select_option("auto")
+    assert page.evaluate("localStorage.getItem('accentmirror.startMode')") is None
+    page.reload()
+    assert mode.input_value() == "auto"
+    print("Guided start mode, blind override, Light export and Personal playback passed")
 
 
 def check_page(page, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url)
-    check_blind(page)
+    check_start_mode(page)
     page.click("#sample")
     page.wait_for_selector('[data-level="4"][aria-pressed="true"]')
     page.click("#segments button:first-child")
@@ -168,15 +212,7 @@ def check_page(page, url):
         page.click(selector)
         page.wait_for_selector(selector + '[aria-pressed="true"]')
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        with page.expect_download() as download:
-            page.click("#save")
-        label = variant if level == "en" else variant + "-simulated-bg"
-        assert download.value.suggested_filename == f"AccentMirror-sample-{label}.wav"
-        original = "1.wav" if level == "en" else f"1-{level}.wav"
-        actual = pcm(download.value.path())
-        expected = pcm(DEMO / original)
-        assert len(actual) == len(expected)
-        assert max(abs(a - b) for a, b in zip(actual, expected)) <= 1
+        check_sample_download(page, level, variant)
 
     page.click('[data-take="mirror"]')
     page.wait_for_selector('[data-level="4"][aria-pressed="true"]')
@@ -198,6 +234,7 @@ def check_page(page, url):
 
         # Prompt one is still selected. A different script must suppress both
         # the previous phrase comparison and unsupported similarity scores.
+        page.select_option("#startMode", "light")
         page.set_input_files("#file", str(DEMO / "4.wav"))
         wait_for_take(page)
         assert page.is_visible('[data-level="3"][aria-pressed="true"]')
@@ -206,6 +243,7 @@ def check_page(page, url):
         assert page.is_visible("#scores") and "%" not in page.inner_text("#scores")
         assert page.locator(".scoreline").count() == 0
         page.click("#reset")
+        page.select_option("#startMode", "auto")
         print("Mismatched guided input passed")
         check_microphone(page, url)
     assert not errors, errors

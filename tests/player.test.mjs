@@ -102,6 +102,75 @@ test('cancel discards a late sample response', async () => {
   assert(byId('message').hidden)
 })
 
+test('guided start mode selects the requested audio and tolerates blocked storage', async t => {
+  const choice = byId('startMode')
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, get() { throw Error('Storage unavailable') },
+  })
+  t.after(() => {
+    choice.value = 'auto'
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  })
+  phrase(2)
+  for (const [mode, level] of [['light', 1], ['stronger', 2], ['rhythm', 3], ['invalid', 4]]) {
+    choice.value = mode
+    choice.onchange()
+    assert.match(byId('message').textContent, /this page only/)
+    await byId('sample').click()
+    await checkExport(2, level)
+    byId('reset').click()
+    assert.equal(choice.value, mode)
+  }
+})
+
+test('Light renders first, then Rhythm and Personal share a single comparison', async t => {
+  const choice = byId('startMode')
+  t.after(() => { choice.value = 'auto' })
+  choice.value = 'light'
+  phrase(2)
+  await byId('sample').click()
+  byId('details').click()
+  all('#scores button').find(button => /Regenerate/.test(button.textContent)).click()
+  const worker = workers.at(-1)
+  t.after(() => worker.terminate())
+  assert.equal(worker.sent[0].level, 1)
+  const meta = JSON.parse(await assets('audio/demo/regions.json'))[1]
+  if (worker.thread) {
+    const data = await worker.result
+    assert.equal(data.level, 1)
+    assert.equal(data.rhythm, undefined)
+    assert.deepEqual(data.regions, [])
+  } else {
+    worker.onmessage({ data: { ...meta, level: 1, regions: [], audio: decode(await demo(2, 1)) } })
+  }
+  view('listen')
+  assert(!byId('personal').hidden)
+  assert(byId('pairs').hidden)
+  assert.equal(mode(1).getAttribute('aria-pressed'), 'true')
+  mode(3).click()
+  assert.equal(worker.sent[1].level, 3)
+  if (worker.thread) {
+    const data = await worker.result
+    assert.equal(data.level, 3)
+    assert.equal(data.personal.length, data.audio.length)
+    assert(data.personal.some((v, k) => Math.abs(v - data.audio[k]) > 0.001))
+  } else {
+    worker.onmessage({ data: { ...meta, level: 3, audio: decode(await demo(2, 3)),
+      personal: decode(await demo(2, 4)) } })
+  }
+  view('listen')
+  assert(!byId('pairs').hidden)
+  assert(!byId('blindOpen').hidden)
+  assert.equal(all('#segments button').length, lines[1].enCuts.length - 1)
+  mode(4).click()
+  assert.equal(mode(4).getAttribute('aria-pressed'), 'true')
+  mode(1).click()
+  assert.equal(worker.sent.length, 2)
+  assert.equal(choice.value, 'light')
+})
+
 test('missing samples, empty files and unsupported recording recover to the start screen', async () => {
   const original = globalThis.fetch
   try {

@@ -119,10 +119,21 @@
             <div id="recordLabel">Tap to record</div>
             <div id="time">Up to 15 seconds</div>
           </div>
-          <label id="blindOption">
-            <input id="blindFirst" type="checkbox" />
-            Start with a blind comparison
-          </label>
+          <div id="guidedOptions">
+            <label id="modeOption">
+              Start mode
+              <select id="startMode" autocomplete="off">
+                <option value="auto">Auto</option>
+                <option value="light">Light</option>
+                <option value="rhythm">Rhythm only</option>
+                <option value="stronger">Stronger</option>
+              </select>
+            </label>
+            <label id="blindOption">
+              <input id="blindFirst" type="checkbox" />
+              Start with a blind comparison
+            </label>
+          </div>
           <div id="actions" class="actionbar">
             <button id="sample">
               <svg><use href="#i-play" /></svg>Try a sample
@@ -295,7 +306,9 @@
       </p>
       <p>
         <strong>Light</strong> and <strong>Stronger</strong> are examples with preset vowel and
-        consonant changes. Free speech and uncertain matches start with Rhythm only.
+        consonant changes. Choose a <strong>Start mode</strong> to hear a particular version first
+        on guided takes. Auto starts with Personal when available. Free speech and uncertain
+        matches start with Rhythm only. A blind comparison takes priority over this setting.
       </p>
       <p>
         <strong>Plain Bulgarian</strong> uses the same voice model with the original Bulgarian
@@ -318,7 +331,8 @@
       <p>
         Guided recordings stay in browser memory. Clear the take or close the tab to discard it.
         Saving a WAV creates a separate copy. A sample uses a synthetic speaker and precomputed
-        playback.
+        playback. This browser remembers your start mode when local storage is available.
+        Select Auto to remove the saved preference.
       </p>
       <p>
         The local edition also accepts your own English sentences. Your computer transcribes and

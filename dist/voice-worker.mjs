@@ -38,14 +38,21 @@ self.onmessage = async ({ data: { x, id, level } }) => {
       }
       studio ??= await makeStudio(ort, load, report)
       session = await studio.analyze(x, id, clips)
-      level = session.suggested
+      // Only a confident guided match can use a preferred first playback.
+      // Light and Stronger can render directly without first decoding Rhythm.
+      if (!id || session.suggested !== 4 || ![1, 2, 3].includes(level))
+        level = session.suggested
     }
     const audio = await session.render(level)
-    // Transfer the exact timing control alongside Personal. Both use a
-    // single neural rendering and switching between them is instantaneous.
+    // Whichever side is requested first, return the matched pair together.
+    // They share one neural rendering and the same phrase boundaries.
     const rhythm = level === 4 ? await session.render(3) : undefined
-    const transfer = rhythm ? [audio.buffer, rhythm.buffer] : [audio.buffer]
-    postMessage({ level, audio, labels, rhythm, scores: session.scores, regions: session.regions }, transfer)
+    const personal = level === 3 && session.suggested === 4 ? await session.render(4) : undefined
+    const transfer = [audio, rhythm, personal].filter(Boolean).map(clip => clip.buffer)
+    postMessage({
+      level, audio, labels, rhythm, personal,
+      suggested: session.suggested, scores: session.scores, regions: session.regions,
+    }, transfer)
   } catch (e) {
     const reason = e instanceof Error ? e.message : ''
     const error =

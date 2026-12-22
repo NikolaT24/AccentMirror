@@ -28,7 +28,9 @@ For your own sentences, install the optional [free speech service](local/LOCAL_S
 | Personal | The Rhythm only recording with local frequency changes derived from the English comparison |
 | Light and Stronger | Two authored pronunciation examples with adapted timing |
 
-A confident guided match opens in **Personal**. Select a phrase pair to hear English, Rhythm only and Personal in sequence. Tap an individual part to replay it. The initial selection highlights the group with the largest estimated tone adjustment. The excerpts use short fades and level matching. **Save full WAV** exports the selected main recording. Use your own voice and label simulations when sharing.
+Under **Start mode**, choose **Light**, **Rhythm only** or **Stronger** to hear that version first for guided samples and confident matches. Your browser saves only the mode name when local storage is available. Choose **Auto** to clear that preference and start confident matches in **Personal**. Changing playback after a take leaves the preference alone. Free speech and uncertain matches start with Rhythm only. Starting a blind comparison bypasses the preference.
+
+Select **Personal** or **Rhythm only** on a confident match to hear the comparison phrase by phrase. Tap an individual part to replay it. The initial selection highlights the group with the largest estimated tone adjustment. The excerpts use short fades and level matching. **Save full WAV** exports the selected main recording. Use your own voice and label simulations when sharing.
 
 ## Listen without labels
 

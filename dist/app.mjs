@@ -98,6 +98,38 @@ for (const d of all('dialog'))
       d.close()
   }
 $('change').onclick = () => $('phrases').showModal()
+
+const startMode = $('startMode')
+const preferenceKey = 'accentmirror.startMode'
+const startingLevels = { light: 1, stronger: 2, rhythm: 3 }
+function validMode(value) {
+  return Object.hasOwn(startingLevels, value) ? value : 'auto'
+}
+function firstLevel() {
+  if (!id || $('blindFirst').checked) return undefined
+  return startingLevels[validMode(startMode.value)]
+}
+function syncStartMode() {
+  startMode.disabled = !!recording || !!$('blindFirst').checked
+}
+startMode.value = 'auto'
+try {
+  startMode.value = validMode(localStorage.getItem(preferenceKey))
+} catch {
+  // Storage can be blocked even on a working local studio.
+}
+startMode.onchange = () => {
+  const mode = validMode(startMode.value)
+  try {
+    if (mode === 'auto') localStorage.removeItem(preferenceKey)
+    else localStorage.setItem(preferenceKey, mode)
+  } catch {
+    message('Your browser blocked saving this setting. The change applies to this page only.')
+  }
+}
+$('blindFirst').onchange = syncStartMode
+syncStartMode()
+
 function option(n) {
   const button = document.createElement('button')
   button.textContent = n ? sentence(n).en : 'Free speech · Record your own sentence'
@@ -112,7 +144,7 @@ function option(n) {
       item.setAttribute('aria-pressed', String(+item.dataset.value === id))
     message()
     show($('sample'), !!id)
-    show($('blindOption'), !!id)
+    show($('guidedOptions'), !!id)
     show(document.querySelector('#actions .rule'), !!id)
   }
   $('choices').append(button)
@@ -139,11 +171,13 @@ $('sample').onclick = async () => {
   const token = ++job
   busy('Loading the sample…', 'A synthetic speaker reads the selected phrase.')
   try {
-    const [x, y, control, data] = await Promise.all([
+    const level = firstLevel()
+    const [x, y, control, data, preset] = await Promise.all([
       example(id + '.wav'),
       example(id + '-4.wav'),
       example(id + '-3.wav'),
       example('regions.json'),
+      level === 1 || level === 2 ? example(id + '-' + level + '.wav') : null,
     ])
     if (token !== job) return
     take = {
@@ -153,7 +187,8 @@ $('sample').onclick = async () => {
       labels: sentence(id),
       ...JSON.parse(new TextDecoder().decode(data))[id - 1],
     }
-    intensity = take.suggested
+    if (preset) take.clips[level] = readWav(preset)
+    intensity = level ?? take.suggested
     ready()
   } catch (e) {
     if (token === job) fail(e)
@@ -184,6 +219,7 @@ function stopInput() {
   describe($('mic'), 'Start recording')
   $('change').disabled = false
   $('blindFirst').disabled = false
+  syncStartMode()
   $('time').textContent = 'Up to 15 seconds'
   $('recordLabel').textContent = 'Tap to record'
   show($('actions'), true)
@@ -220,6 +256,7 @@ async function microphone() {
   $('mic').disabled = true
   $('change').disabled = true
   $('blindFirst').disabled = true
+  startMode.disabled = true
   show($('actions'), false)
   show($('cancelarea'), true)
   const session = (recording = {})
@@ -353,19 +390,28 @@ function processTake(x, sample = false) {
             ? 'About 45 MB on the first run. Your audio stays on this device.'
             : 'Keep this tab open while your device creates the audio.',
         )
-      const { level, audio, labels, scores } = data
+      const { level, audio, labels, scores, suggested } = data
+      const hadPersonal = !!take.clips[4]
       if (labels) take.labels = labels
       if (data.rhythm) take.clips[3] = data.rhythm
+      if (data.personal) take.clips[4] = data.personal
       if (data.regions) take.regions = data.regions
+      take.suggested = suggested
       take.clips[level] = audio
       take.scores = scores
       if (!take.initialized) {
         intensity = level
         take.initialized = true
         ready()
-      } else playChoice()
+      } else {
+        if (!hadPersonal && take.clips[4]) {
+          fillPairs()
+          show($('blindOpen'), canCompare(take))
+        }
+        playChoice()
+      }
     }
-    voice.postMessage({ x, id })
+    voice.postMessage({ x, id, level: firstLevel() })
   } catch {
     fail('This browser could not start voice processing. Try a sample.')
   }
@@ -655,7 +701,7 @@ function fillPairs() {
   target.replaceChildren()
   selectedRegion = null
   const usable = take.regions?.filter(r => r.usable) ?? []
-  show($('personal'), !!take.clips[4] && usable.length > 0)
+  show($('personal'), take.suggested === 4)
   if (!usable.length) return
   const first = usable.reduce((a, b) => a.magnitude >= b.magnitude ? a : b)
   const buttons = []
