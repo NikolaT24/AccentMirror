@@ -42,6 +42,11 @@ def check_page(page, url):
     page.goto(url)
     page.click("#sample")
     page.wait_for_selector('[data-level="4"][aria-pressed="true"]')
+    page.click("#segments button:first-child")
+    page.wait_for_selector("#pairAction", state="visible")
+    assert page.inner_text("#pairAction") == "Stop"
+    page.click("#comparePhrase")
+    assert page.inner_text("#pairAction") == "Play all three"
     options = [
         ("4", "personal"),
         ("3", "rhythm"),
@@ -74,6 +79,18 @@ def check_page(page, url):
     assert page.locator(".scoreline").count() == 9
     page.click("#reset")
     page.wait_for_selector("#start")
+    if page.viewport_size["width"] == 1280:
+        # Exercise the actual decoder and speech worker using only the packaged
+        # synthetic voice. Keep the physical microphone and user files untouched.
+        source = PROJECT / "dist" / "audio" / "demo" / "1.wav"
+        page.set_input_files("#file", str(source))
+        page.wait_for_selector('#listen:not([hidden]), #message:not([hidden])', timeout=120000)
+        assert page.is_visible("#listen"), page.inner_text("#message")
+        assert page.is_visible("#personal")
+        assert page.locator("#segments button").count() == 6
+        page.click('[data-level="3"]')
+        page.wait_for_selector('[data-level="3"][aria-pressed="true"]')
+        page.click("#reset")
     assert not errors, errors
 
 
