@@ -123,6 +123,9 @@ const basis = Array.from({ length: 12 }, (_, i) =>
   make(bands, (j) => Math.cos((Math.PI * (j + 0.5) * (i + 1)) / bands)),
 )
 
+const bandMass = weights.map(band => band.reduce((s, [, w]) => s + w, 0))
+const cepstrum = m => basis.map(row => row.reduce((s, v, i) => s + m[i] * v, 0))
+
 export function features(x, spec) {
   // Reference files are indexed directly. A supplied spectrum already shares
   // its coordinate system with the prepared samples.
@@ -136,13 +139,18 @@ export function features(x, spec) {
   const threshold = activityThreshold(levels, peak, 0.048)
   const start = Math.max(0, levels.findIndex((v) => v > threshold) - 2)
   const end = Math.min(n, levels.findLastIndex((v) => v > threshold) + 3)
+  // Keep the original features for sentence recognition and playback.
+  // For pronunciation, a floor proportional to speech power and band width
+  // limits the influence of faint microphone hiss on the log spectrum.
+  const floor = 2 * rms(levels.subarray(start, end)) ** 2
   const frames = []
   for (let t = start; t < end; t += 2) {
-    const m = weights.map((band) =>
-      Math.log(1e-4 + band.reduce((s, [k, w]) => s + w * spec[t * 513 + k] ** 2, 0)),
+    const power = weights.map(band =>
+      band.reduce((s, [k, w]) => s + w * spec[t * 513 + k] ** 2, 0),
     )
-    const c = basis.map((row) => row.reduce((s, v, i) => s + m[i] * v, 0))
-    frames.push({ t, c, energy: clamp(Math.log(1e-6 + levels[t] / peak) / 4 + 1, 0, 1) })
+    const c = cepstrum(power.map(v => Math.log(1e-4 + v)))
+    const p = cepstrum(power.map((v, i) => Math.log(1e-6 + floor * bandMass[i] + v)))
+    frames.push({ t, c, p, energy: clamp(Math.log(1e-6 + levels[t] / peak) / 4 + 1, 0, 1) })
   }
   // Very long pauses can dominate the mean cepstrum and make an incomplete
   // reading appear closer to a shorter reference. Match without the middle
@@ -165,7 +173,7 @@ export function features(x, spec) {
   // 350 ms budget, keeping a short quiet transition on both sides.
   const compact = quiet < 15 ? null : {
     start, end: end - (frames.length - speech.length) * 2,
-    frames: normalize(speech.map(f => ({ ...f, c: f.c.slice() }))),
+    frames: normalize(speech.map(f => ({ ...f, c: f.c.slice(), p: f.p.slice() }))),
   }
   return { frames: normalize(frames), levels, start, end, compact }
 }
@@ -173,18 +181,24 @@ export function features(x, spec) {
 function normalize(frames) {
   for (let i = 0; i < basis.length; i++) {
     const mu = mean(frames.map((f) => f.c[i]))
-    for (const f of frames) f.c[i] -= mu
+    const center = mean(frames.map(f => f.p[i]))
+    for (const f of frames) {
+      f.c[i] -= mu
+      f.p[i] -= center
+    }
   }
   for (const f of frames) {
     const norm = Math.sqrt(1 + f.c.reduce((s, v) => s + v * v, 0))
     f.c = f.c.map((v) => v / norm)
+    const length = Math.hypot(...f.p) || 1
+    f.p = f.p.map(v => v / length)
   }
   return frames
 }
 
 // Align speech events. Limit the search window so a single loud syllable
 // cannot explain a whole recording. Remember the path for the Bulgarian timing.
-export function align(input, ref) {
+export function align(input, ref, observe) {
   const a = input.frames,
     b = ref.frames,
     n = a.length,
@@ -229,7 +243,9 @@ export function align(input, ref) {
     counts[j - 1]++
     let dot = 0
     for (let k = 0; k < 12; k++) dot += x.c[k] * y.c[k]
-    dist += (1 - clamp(dot, -1, 1)) / 2
+    const difference = (1 - clamp(dot, -1, 1)) / 2
+    dist += difference
+    if (observe) observe(i - 1, j - 1, difference)
     timing += 0.7 * Math.abs(x.energy - y.energy) + 0.3 * Math.abs(i / n - j / m)
     if (dir !== 2) i--
     if (dir !== 1) j--
@@ -304,7 +320,7 @@ function repeatsHalf(frames) {
 
 // Inspect the winning alignment on a separate speech-only clock. Pauses
 // should neither count as missing words nor fill gaps in a partial reading.
-// Keep the original alignment for all scores and playback timing.
+// Preserve the original alignment for playback timing.
 function coversSentence(input, ref) {
   const active = (sample) => ({
     ...sample,
@@ -341,6 +357,108 @@ function coversSentence(input, ref) {
   return backwards.sound <= sound + 2
 }
 
+// Score a new alignment of the noise-limited features only after the
+// sentence has passed the independent coverage and quality checks.
+function acousticView(sample) {
+  return {
+    ...sample,
+    frames: sample.frames.map(f => ({ c: f.p, energy: f.energy, t: f.t })),
+  }
+}
+
+// Compare how the spectrum moves over short and longer intervals. The
+// fixed spans and spans relative to the reading length share the weight.
+function changes(frames) {
+  const hops = [2, 4, 8]
+  const spans = hops.concat(hops.map(h => Math.max(1, Math.round(h * frames.length / 120))))
+  return frames.map((_, i) => spans.map(h => {
+    const a = frames[Math.max(0, i - h)].c
+    const b = frames[Math.min(frames.length - 1, i + h)].c
+    const delta = b.map((v, k) => v - a[k])
+    return { delta, length: Math.hypot(...delta) }
+  }))
+}
+
+function movement(a, b) {
+  let total = 0
+  for (let h = 0; h < a.length; h++) {
+    const x = a[h], y = b[h]
+    let dot = 0
+    for (let k = 0; k < x.delta.length; k++) dot += x.delta[k] * y.delta[k]
+    const norm = x.length * y.length
+    const cos = norm > 1e-8 ? clamp(dot / norm, -1, 1) : x.length + y.length < 1e-8 ? 1 : 0
+    total += 0.4 * (1 - cos) / 2 + 0.2 * Math.abs(x.length - y.length) / 2
+  }
+  return total / a.length
+}
+
+const references = new WeakMap()
+
+// Keep a raw-WAV reference identical to the compact index, including its
+// byte precision. Cache only the fixed bank. Recordings never enter it.
+function voice(sample) {
+  if (!references.has(sample)) {
+    const view = acousticView(sample)
+    for (const frame of view.frames) {
+      const bytes = frame.c.map(v => Math.round(v * 127))
+      const norm = Math.hypot(...bytes) || 1
+      frame.c = bytes.map(v => v / norm)
+    }
+    view.motion = changes(view.frames)
+    view.pairs = new WeakMap()
+    references.set(sample, view)
+  }
+  return references.get(sample)
+}
+
+function distance(a, b) {
+  let total = 0, count = 0
+  const { rhythm } = align(a, b, (i, j, difference) => {
+    total += 0.4 * difference + movement(a.motion[i], b.motion[j])
+    count++
+  })
+  return { distance: total / count, rhythm }
+}
+
+// Some reference voices are consistently easier to match. Estimate this
+// effect using only the other prompts and the voices in the two bars.
+// Recompute the means when a test explicitly excludes a speaker.
+function difficulty(other) {
+  const sums = new Map()
+  for (const row of other) {
+    const a = voice(row.sample)
+    const distances = sums.get(row.name) ?? []
+    for (const peer of other) {
+      if (row.id !== peer.id || row.name === peer.name) continue
+      const b = voice(peer.sample)
+      if (!a.pairs.has(b)) a.pairs.set(b, distance(a, b).distance)
+      distances.push(a.pairs.get(b))
+    }
+    if (distances.length) sums.set(row.name, distances)
+  }
+  const average = mean([...sums.values()].map(mean)) || 1
+  return new Map([...sums].map(([key, values]) => [key, mean(values) / average]))
+}
+
+function pronunciationScores(input, candidates, selected) {
+  const take = acousticView(input)
+  take.motion = changes(take.frames)
+  const other = candidates.filter(r => r.id !== selected && /^(us|uk|scot)\//.test(r.key))
+  const scale = difficulty(other)
+  // Compare this take against the other sentences to estimate how much
+  // similarity the alignment can find even when the words are wrong.
+  const baseline = mean(other.map(r => distance(take, voice(r.sample)).distance))
+  if (!(baseline > 0)) return []
+  return candidates.filter(r => r.id === selected).map(({ name, key, sample }) => {
+    const { distance: gap, rhythm } = distance(take, voice(sample))
+    const relative = gap / (scale.get(name) || 1)
+    const similarity = clamp(1 - (relative / baseline) ** 2, 0, 1)
+    const sound = Math.round(100 * similarity)
+    const score = Math.round(85 * similarity + 0.15 * rhythm)
+    return { name, score, sound, rhythm, key }
+  }).sort((a, b) => b.score - a.score || b.sound - a.sound)
+}
+
 // A weak match should still let the user hear a simulation. Suppress the
 // optional score instead of pretending this alignment is speech recognition.
 export function compare(input, candidates, selected) {
@@ -363,11 +481,7 @@ export function compare(input, candidates, selected) {
     ratio > 0.52 &&
     ratio < 1.85 &&
     coversSentence(input, best.ref)
-  const scores = reliable
-    ? ranks
-        .filter((r) => r.id === selected)
-        .map(({ name, score, sound, rhythm, key }) => ({ name, score, sound, rhythm, key }))
-    : []
+  const scores = reliable ? pronunciationScores(input, candidates, selected) : []
   return { best, scores }
 }
 

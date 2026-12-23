@@ -81,7 +81,7 @@ for (const [i] of lines.entries()) {
     await checkExport(id, 4)
     assert(!byId('regional').hidden)
     assert.match(byId('regionalTitle').textContent, /Synthetic demo/)
-    const [us, uk] = [[79, 81], [85, 83], [82, 83], [79, 83]][i]
+    const [us, uk] = [[46, 49], [66, 63], [56, 62], [40, 58]][i]
     for (const [region, score] of [['us', us], ['uk', uk]]) {
       assert.equal(byId(region + 'Meter').value, score)
       assert.equal(byId(region + 'Score').textContent, score + '%')

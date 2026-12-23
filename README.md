@@ -65,7 +65,7 @@ Give volunteers **AccentMirror-Listen.html**. Keep **AccentMirror-Results.html**
 ## How it works
 
 1. A browser audio worklet captures mono audio. The studio resamples to 22,050 Hz, removes exact digital silence at both edges before placing analysis frames, removes DC offset and quiet margins, and checks duration, clipping and signal variation. A bounded estimate of background level helps keep steady noise from extending the detected speech.
-2. The worker compares 12 normalized cepstral features and energy using constrained dynamic time warping. A 206 KB index represents the 36 synthetic reference clips. The closest waveform is loaded for the detailed comparison.
+2. The worker compares 12 normalized cepstral features and energy using constrained dynamic time warping. A 231 KB index stores playback and scoring features for all 36 synthetic reference clips. The worker loads the waveform selected by the original timing alignment for voice transfer.
 3. English word groups are linked to Bulgarian groups by meaning. The transfer estimates local pace and emphasis on a clock that excludes long pauses, then adds excess silence near a quiet point in the output.
 4. OpenVoice V2 estimates the speaker characteristics. For the timing control, the worker stretches the converted Bulgarian representation before decoding. It reuses that audio for Personal so the two versions have identical timing and a common neural rendering.
 5. For Personal, the worker measures local differences between the aligned English spectra in 14 overlapping frequency bands. It subtracts the median difference in each band across active frames to reduce persistent microphone and voice effects. It smooths the residuals and limits the adjustment to ±5 dB per band before energy normalization. Tiny changes are suppressed. For near-identical copies of the reference, an additional waveform check suppresses diffuse noise after aligning the delay and gain. This check is specific to copies of the same signal. Independent readings can still differ because of background noise. The studio maps each group by relative time, applies the response to overlapping windows of Bulgarian speech and reconstructs the waveform with the original spectral phases.
@@ -82,9 +82,15 @@ The **American English** and **British English** bars measure similarity to synt
 
 The [calculation](dist/regions.mjs) uses the same Piper VCTK model for both groups. The separate LJ voice also generates the demo, so including it could favor the American bar. LJ and the two Australian readings remain available under **Compare samples**. The labels describe the training speakers. A shared pronunciation dictionary, individual voice differences and recording conditions all affect the result. A small gap does not establish a regional accent.
 
-**Compare samples** shows acoustic similarity to each of nine synthetic readings of the selected prompt. The index combines 78% aligned sound similarity and 22% rhythm similarity. These weights are heuristic. A value of 90% describes a comparison with that clip. It has no calibrated interpretation as pronunciation accuracy, fluency or probability of sounding native.
+**Compare samples** shows the score for each of the nine voices. A separate check decides whether the recording matches the sentence closely enough to compare. Passing that check gives no points toward either bar. People can read the same words with different vowels, consonants and timing.
 
-The comparison is hidden for a weak or ambiguous script match. The best reading must score at least 72%, lead every other script by two points and have a take-to-reference duration ratio between 0.52 and 1.85. For comparison, the studio shortens long internal pauses before it normalizes the sound features and measures duration. It keeps the original timestamps for playback. A second check looks for repeated halves, gaps in speech coverage and a better match to a fragment of the script or a reversed recording. These checks can miss omissions or reject complete readings. Guided mode still plays the selected translation. The match does not verify each word. [Reference voices and limitations](scripts/english/ENGLISH_AUDIO.md)
+The [scorer](dist/speech.mjs) gives **85% to sound and 15% to rhythm**. It uses only audio and the selected sentence. There is no input for a speaker’s first language or background. The weights and scale are design choices. The percentage has no calibrated interpretation as fluency, human listener agreement or probability of sounding native.
+
+1. For the sound comparison, the app floors band power relative to the recording level to reduce sensitivity to hiss. It aligns a second set of 12 cepstral features. Each pair contributes a distance based on spectral shape (40%), the direction of local changes (40%) and their magnitude (20%). The changes span 2, 4 and 8 frames in either direction, plus three intervals scaled to the length of the take.
+2. Some reference voices are easier to match across speakers. For each of the six voices, the app measures the mean distance to the other voices reading the other three sentences. It divides that distance by the group mean to get a correction factor. The three extra voices use a factor of one.
+3. Divide the aligned distance by that factor to get `d`. Let `b` be the take’s mean distance to the six voices reading the other three sentences. Sound similarity is `100 × max(0, 1 − (d / b)²)`. This gives zero sound credit at the mismatch baseline. Rhythm compares energy, relative timing and speaking rate. The bars average the displayed whole-number scores in each group.
+
+The comparison is hidden for a weak or ambiguous script match. The separate sentence check requires an internal match of at least 72 out of 100. The best reading must lead every other script by two points and have a take-to-reference duration ratio between 0.52 and 1.85. For comparison, the studio shortens long internal pauses before it normalizes the sound features and measures duration. It keeps the original timestamps for playback. A second check looks for repeated halves, gaps in speech coverage and a better match to a fragment of the script or a reversed recording. These checks can miss omissions or reject complete readings. Guided mode still plays the selected translation. The match does not verify each word. [Reference voices and limitations](scripts/english/ENGLISH_AUDIO.md)
 
 Two additional checks screen for continuous noise and incomplete phrases. The 90th percentile of short-window RMS levels must reach four times the 5th percentile. The first and last 30% of active reference speech must each cover at least 15% of the active take. These are heuristics, and some incomplete readings still pass.
 
@@ -95,9 +101,25 @@ I tested this by removing each of the six voices from the entire reference bank 
 | Held-out synthetic voice | Own group higher | Tie | Other group higher |
 | --- | ---: | ---: | ---: |
 | American | 8 | 0 | 0 |
-| British | 4 | 2 | 10 |
+| British | 9 | 0 | 7 |
 
-The higher bar agreed with the training speaker’s region on 12 of 24 readings. The same six voices recur across prompts and share a pronunciation dictionary. This small check illustrates why AccentMirror shows both similarities and leaves accent classification out. Assessing human perception would require independent listeners and recordings from new speakers.
+The higher bar agreed with the training speaker’s region on 17 of 24 readings. The test removes the voice from both the reference comparisons and the correction factors. The same six voices recur across prompts and share a pronunciation dictionary. This small check illustrates why AccentMirror shows both similarities and leaves accent classification out. Assessing human perception would require independent listeners and recordings from new speakers.
+
+### Do larger sound changes lower the scores?
+
+Run `node --test tests/graded.test.mjs tests/pronunciation.test.mjs` to reproduce the current column. The previous column uses the same inputs with the [earlier scorer](https://github.com/NikolaT24/AccentMirror/commit/0f2c4a6f8428f51848df53c412e18b9e13641eaa). The table shows changes in percentage points, averaged over both bars.
+
+| Synthetic comparison | Previous | Current |
+| --- | ---: | ---: |
+| Drop after local vowel and consonant edits, same timing and energy | 0.38 | 1.63 |
+| Drop for the four altered demo readings, which also change pace | 1.13 | 6.25 |
+| Drop after changing the spectral envelopes of several words, test voice excluded | 4.77 | 17.44 |
+| Mean absolute change with white noise at 30 dB signal-to-noise ratio | 1.31 | 0.42 |
+| Mean absolute change with white noise at 20 dB signal-to-noise ratio | 2.76 | 1.33 |
+
+The [local edits](tests/graded.mjs) borrow sound patterns from short regions of the same synthetic voice. Word boundaries are approximate. Individual edits can leave a rounded score unchanged or move it in either direction. A change to a similar sound in a control word also moves the average by 0.25 points. At 30 dB, the worst individual noise shift rose from three points to seven despite the smaller average.
+
+The broader stress test uses six voices and four prompts. It removes every recording by the test speaker, then transfers sound patterns between word centres in the same take. The mean score fell from 77.21 to 71.35 to 59.77 at zero, half and full edit strength. All 48 comparisons followed that order. These artificial changes test sensitivity. The clips share a synthesizer and do not represent a range of human accents. Real speech, microphone differences and listener judgments remain unvalidated.
 
 ## Data and credits
 
