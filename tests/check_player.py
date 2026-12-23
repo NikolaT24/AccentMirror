@@ -1,4 +1,4 @@
-"""Optional UI check. Requires Python Playwright and its Chromium installation."""
+"""Optional UI check with Python Playwright and a system or managed browser."""
 from array import array
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
@@ -291,7 +291,9 @@ if __name__ == "__main__":
         fixture = Path(temp).resolve() / "synthetic.wav"
         microphone_fixture(fixture)
         browser = pw.chromium.launch(
-            executable_path=which("google-chrome"),
+            executable_path=(
+                which("google-chrome") or which("chromium") or which("chromium-browser")
+            ),
             args=[
                 "--use-fake-device-for-media-stream",
                 f"--use-file-for-fake-audio-capture={fixture}",
