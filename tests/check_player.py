@@ -213,8 +213,8 @@ def check_page(page, url):
     page.wait_for_selector('[data-level="4"][aria-pressed="true"]')
     page.wait_for_selector("#regional")
     assert page.inner_text("#usScore") == "79%" and page.inner_text("#ukScore") == "81%"
-    assert page.locator("#usMeter").evaluate("el => el.value") == 79
-    assert page.locator("#ukMeter").evaluate("el => el.value") == 81
+    assert page.get_by_role("meter", name="American English").evaluate("el => el.value") == 79
+    assert page.get_by_role("meter", name="British English").evaluate("el => el.value") == 81
     page.click("#segments button:first-child")
     page.wait_for_selector("#pairAction", state="visible")
     assert page.inner_text("#pairAction") == "Stop"

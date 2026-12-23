@@ -170,18 +170,18 @@
             <div class="regionGrid">
               <div>
                 <div class="regionLabel">
-                  <label for="usMeter">American English</label>
+                  <label id="usLabel" for="usMeter">American English</label>
                   <strong id="usScore" aria-hidden="true"></strong>
                 </div>
-                <meter id="usMeter" min="0" max="100" value="0" aria-describedby="usParts"></meter>
+                <meter id="usMeter" aria-labelledby="usLabel" min="0" max="100" value="0" aria-describedby="usParts"></meter>
                 <p id="usParts"></p>
               </div>
               <div>
                 <div class="regionLabel">
-                  <label for="ukMeter">British English</label>
+                  <label id="ukLabel" for="ukMeter">British English</label>
                   <strong id="ukScore" aria-hidden="true"></strong>
                 </div>
-                <meter id="ukMeter" min="0" max="100" value="0" aria-describedby="ukParts"></meter>
+                <meter id="ukMeter" aria-labelledby="ukLabel" min="0" max="100" value="0" aria-describedby="ukParts"></meter>
                 <p id="ukParts"></p>
               </div>
             </div>
