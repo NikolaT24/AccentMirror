@@ -1,5 +1,7 @@
 # AccentMirror
 
+[![Studio checks](https://github.com/NikolaT24/AccentMirror/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/NikolaT24/AccentMirror/actions/workflows/checks.yml)
+
 [![Two profiles made of cyan and violet lines exchange a sound wave.](AccentMirror.jpg)](https://nikolatopalov.com/accentmirror/)
 
 [Try the microphone in your browser](https://nikolatopalov.com/accentmirror/) · [Deutsch](https://nikolatopalov.com/de/accentmirror/)
@@ -96,7 +98,7 @@ Two additional checks screen for continuous noise and incomplete phrases. The 90
 
 ### Can the higher bar identify an accent?
 
-I tested this by removing each of the six voices from the entire reference bank before comparing its four readings. The remaining group sizes change in this check. The live bars always use all six voices. Run `node scripts/check-regions.mjs` to reproduce the comparison using the same rounding as the bars.
+I tested this by removing each of the six voices from the entire reference bank before comparing its four readings. The remaining group sizes change in this check. The live bars always use all six voices. Run `node scripts/check-regions.mjs` to reproduce the comparison using the same rounding as the bars. Add `--check` to verify that all 24 readings received scores and that the table and total below still match. The release suite runs this check on every pull request.
 
 | Held-out synthetic voice | Own group higher | Tie | Other group higher |
 | --- | ---: | ---: | ---: |
