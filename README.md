@@ -88,6 +88,17 @@ The comparison is hidden for a weak or ambiguous script match. The best reading 
 
 Two additional checks screen for continuous noise and incomplete phrases. The 90th percentile of short-window RMS levels must reach four times the 5th percentile. The first and last 30% of active reference speech must each cover at least 15% of the active take. These are heuristics, and some incomplete readings still pass.
 
+### Can the higher bar identify an accent?
+
+I tested this by removing each of the six voices from the entire reference bank before comparing its four readings. The remaining group sizes change in this check. The live bars always use all six voices. Run `node scripts/check-regions.mjs` to reproduce the comparison using the same rounding as the bars.
+
+| Held-out synthetic voice | Own group higher | Tie | Other group higher |
+| --- | ---: | ---: | ---: |
+| American | 8 | 0 | 0 |
+| British | 4 | 2 | 10 |
+
+The higher bar agreed with the training speaker’s region on 12 of 24 readings. The same six voices recur across prompts and share a pronunciation dictionary. This small check illustrates why AccentMirror shows both similarities and leaves accent classification out. Assessing human perception would require independent listeners and recordings from new speakers.
+
 ## Data and credits
 
 Guided recordings stay in browser memory. The optional service handles recordings and text on the loopback interface. The server allows revalidation of bundled speech assets and disables caching of API replies. Clear the take to discard it. WAV downloads remain on your device.
