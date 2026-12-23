@@ -76,11 +76,17 @@ Personal transfers changes in frequency balance. Light and Stronger demonstrate 
 
 The [pitch tracker](dist/intonation.mjs) estimates periodicity using a [YIN-style difference function](https://pubmed.ncbi.nlm.nih.gov/12002874/). It compares the two recordings in semitones relative to their own median pitches. Within each matched group, it pairs the voiced sections in order using Light's own timing. It skips short or unreliable sections and caps each correction at 3.5 semitones. A [pitch-synchronous overlap-add](https://praat.org/manual/overlap-add.html) step repositions short sections of the waveform without changing the length of the clip. English and Bulgarian can distribute stress over different syllables, so a rise can still land on the wrong syllable.
 
-## Reading the percentage
+## Reading the percentages
+
+The **American English** and **British English** bars measure similarity to synthetic readings of the same sentence. The American bar averages San Francisco and Iowa. The British bar averages two readings from southern England and two from Edinburgh. Each voice counts equally within its group. Each bar independently ranges from 0 to 100. Both can be high.
+
+The [calculation](dist/regions.mjs) uses the same Piper VCTK model for both groups. The separate LJ voice also generates the demo, so including it could favor the American bar. LJ and the two Australian readings remain available under **Compare samples**. The labels describe the training speakers. A shared pronunciation dictionary, individual voice differences and recording conditions all affect the result. A small gap does not establish a regional accent.
 
 **Compare samples** shows acoustic similarity to each of nine synthetic readings of the selected prompt. The index combines 78% aligned sound similarity and 22% rhythm similarity. These weights are heuristic. A value of 90% describes a comparison with that clip. It has no calibrated interpretation as pronunciation accuracy, fluency or probability of sounding native.
 
 The comparison is hidden for a weak or ambiguous script match. The best reading must score at least 72%, lead every other script by two points and have a take-to-reference duration ratio between 0.52 and 1.85. For comparison, the studio shortens long internal pauses before it normalizes the sound features and measures duration. It keeps the original timestamps for playback. A second check looks for repeated halves, gaps in speech coverage and a better match to a fragment of the script or a reversed recording. These checks can miss omissions or reject complete readings. Guided mode still plays the selected translation. The match does not verify each word. [Reference voices and limitations](scripts/english/ENGLISH_AUDIO.md)
+
+Two additional checks screen for continuous noise and incomplete phrases. The 90th percentile of short-window RMS levels must reach four times the 5th percentile. The first and last 30% of active reference speech must each cover at least 15% of the active take. These are heuristics, and some incomplete readings still pass.
 
 ## Data and credits
 
@@ -103,7 +109,7 @@ The tests cover audio validation, reference matching, timing, local frequency ch
 Two focused checks also run as part of the release tests.
 
 - `node scripts/check-intonation.mjs` uses an independent autocorrelation estimator. It measures the change in median pitch between the first and last thirds of voiced frames. Both Bulgarian versions use the same frame positions. Across all 19 bundled phrase groups, the mean absolute difference from English falls from 3.097 to 1.635 semitones. Individual phrases can get worse. This measures a single feature of pitch movement.
-- `node --test tests/match-quality.test.mjs` checks complete readings, including voices omitted from the reference set, and deliberately corrupted audio. The matching changes reduced scored corruptions from 350 to 17 out of 504. Complete readings accepted rose from 464 to 472 out of 472. A separate set excluded the test voice from all references. All 36 readings with two inserted pauses passed, but three of 36 readings with abrupt volume changes were rejected and 28 of 360 truncated readings still received scores. These are synthetic regression cases with repeated voices and prompts.
+- `node --test tests/match-quality.test.mjs` checks complete readings, including voices omitted from the reference set, and deliberately corrupted audio. The matching changes reduced scored corruptions from 350 to 16 out of 504. Complete readings accepted rose from 464 to 472 out of 472. A separate set excluded the test voice from all references. All 36 readings with two inserted pauses passed, but three of 36 readings with abrupt volume changes were rejected and 21 of 360 truncated readings still received scores. These are synthetic regression cases with repeated voices and prompts.
 
 After changing the English clips, run `node scripts/index-voices.mjs`. Rebuild all paired example audio and phrase boundaries with `node tests/engine.mjs --demos`, then refresh the comparison files with `node scripts/score-demo.mjs`. Regeneration can vary because the voice model samples noise.
 

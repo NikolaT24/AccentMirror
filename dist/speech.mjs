@@ -315,6 +315,11 @@ function coversSentence(input, ref) {
   const window = 12
   if (x.frames.length < window || y.frames.length < window || repeatsHalf(x.frames)) return false
   const { map, sound } = align(x, y)
+  // A missing beginning or ending can be stretched across the reference.
+  // Check its share of active speech independently of pauses and total rate.
+  const edge = Math.floor((map.length - 1) * 0.3)
+  const minSpan = (x.frames.length - 1) * 0.15
+  if (map[edge] - map[0] < minSpan || map.at(-1) - map.at(-1 - edge) < minSpan) return false
   // A quarter-second of the prompt should not collapse to just one or
   // two frame intervals. Allow substantial local variation in speaking rate.
   for (let i = window - 1; i < map.length; i++) {
@@ -339,6 +344,11 @@ function coversSentence(input, ref) {
 // A weak match should still let the user hear a simulation. Suppress the
 // optional score instead of pretending this alignment is speech recognition.
 export function compare(input, candidates, selected) {
+  // A nearly uniform level can hide speech under continuous noise. Compare
+  // robust percentiles of the original frame levels before removing pauses.
+  const levels = input.levels.slice().sort((a, b) => a - b)
+  const quiet = levels[Math.floor(levels.length * 0.05)]
+  const loud = levels[Math.floor(levels.length * 0.9)]
   input = input.compact ?? input
   const ranks = candidates
     .map(({ id, name, key, sample }) => ({ id, name, key, ...align(input, sample) }))
@@ -347,6 +357,7 @@ export function compare(input, candidates, selected) {
   const alternative = ranks.find((r) => r.id !== selected)
   const ratio = (input.end - input.start) / (best.ref.end - best.ref.start)
   const reliable =
+    loud > 0 && loud >= 4 * quiet &&
     best.score >= 72 &&
     best.score >= alternative.score + 2 &&
     ratio > 0.52 &&

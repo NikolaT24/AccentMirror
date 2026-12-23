@@ -95,6 +95,7 @@ def check_microphone(page, url):
     assert page.evaluate("testTracks[0].readyState") == "ended"
     wait_for_take(page)
     assert page.is_visible('#personal[aria-pressed="true"]')
+    assert page.is_visible("#regional") and "Your recording" in page.inner_text("#regionalTitle")
     page.click('[data-take="en"]')
     with page.expect_download() as download:
         page.click("#save")
@@ -118,6 +119,7 @@ def check_blind(page):
     page.click("#sample")
     page.wait_for_selector("#blind[open]")
     assert page.is_hidden("#pitchOption")
+    assert page.is_hidden("#regional")
     assert page.inner_text("#roundName") == "Full sentence"
     assert page.is_disabled('[data-answer="a"]')
     assert page.evaluate("document.querySelector('#blind').scrollWidth <= document.querySelector('#blind').clientWidth")
@@ -209,6 +211,10 @@ def check_page(page, url):
     check_start_mode(page)
     page.click("#sample")
     page.wait_for_selector('[data-level="4"][aria-pressed="true"]')
+    page.wait_for_selector("#regional")
+    assert page.inner_text("#usScore") == "79%" and page.inner_text("#ukScore") == "81%"
+    assert page.locator("#usMeter").evaluate("el => el.value") == 79
+    assert page.locator("#ukMeter").evaluate("el => el.value") == 81
     page.click("#segments button:first-child")
     page.wait_for_selector("#pairAction", state="visible")
     assert page.inner_text("#pairAction") == "Stop"
@@ -263,6 +269,7 @@ def check_page(page, url):
         wait_for_take(page)
         assert page.is_visible('[data-level="3"][aria-pressed="true"]')
         assert page.is_hidden("#personal") and page.is_hidden("#pairs")
+        assert page.is_hidden("#regional") and page.is_visible("#regionalHint")
         page.click("#details")
         assert page.is_visible("#scores") and "%" not in page.inner_text("#scores")
         assert page.locator(".scoreline").count() == 0

@@ -595,6 +595,80 @@ a {
   font-size: 0.88rem;
   color: var(--muted);
 }
+#regional,
+#regionalHint {
+  padding: 18px clamp(16px, 5%, 44px);
+  border-bottom: 1px solid var(--edge);
+  background: #0a0e1933;
+}
+#regionalTitle {
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: #e3e7f6;
+}
+.regionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 14px clamp(24px, 6%, 52px);
+  margin: 12px 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.regionGrid > div {
+  --ink: var(--teal);
+}
+.regionGrid > div + div {
+  --ink: var(--lav);
+}
+.regionLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+  font-weight: 700;
+}
+.regionLabel strong {
+  color: var(--ink);
+  font-size: 1.38rem;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+.regionGrid meter {
+  display: block;
+  width: 100%;
+  height: 0.6rem;
+  margin: 7px 0;
+  background: #383d50;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.regionGrid meter::-webkit-meter-bar {
+  border: 0;
+  background: #383d50;
+  height: 100%;
+}
+.regionGrid meter::-webkit-meter-optimum-value {
+  background: var(--ink);
+  border-radius: 1rem;
+}
+.regionGrid meter::-moz-meter-bar {
+  background: var(--ink);
+  border-radius: 1rem;
+}
+#regional p,
+#regionalHint {
+  color: #b6bdd2;
+  font-size: 0.9rem;
+  text-wrap: pretty;
+}
+#regional > p {
+  text-wrap: balance;
+}
 #scores {
   text-align: left;
   padding: 28px max(5%, 24px);

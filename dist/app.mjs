@@ -1,6 +1,7 @@
 import { canCompare, closeComparison, openComparison } from './listener.mjs'
 import { sequence } from './excerpts.mjs'
 import { followIntonation } from './intonation.mjs'
+import { regionalScores } from './regions.mjs'
 import { SR, lines, clamp } from './speech.mjs'
 import { readWav, wav } from './wav.mjs'
 import { attach, listen, meter, plot } from './visual.mjs'
@@ -70,6 +71,7 @@ function reset(focus = true) {
   selectedRegion = null
   message()
   $('scores').replaceChildren()
+  renderRegional()
   $('segments').replaceChildren()
   show($('pairs'), false)
   $('details').setAttribute('aria-expanded', 'false')
@@ -434,6 +436,24 @@ function processTake(x, sample = false) {
     fail('This browser could not start voice processing. Try a sample.')
   }
 }
+function renderRegional(scores = null) {
+  show($('regional'), !!scores)
+  show($('regionalHint'), !!id && !!take && !scores)
+  $('regionalTitle').textContent = scores
+    ? (take.sample ? 'Synthetic demo' : 'Your recording') + ' · Reference similarity'
+    : ''
+  for (const region of ['us', 'uk']) {
+    const result = scores?.[region]
+    const value = result ? result.score + '%' : ''
+    const gauge = $(region + 'Meter')
+    gauge.value = result?.score ?? 0
+    gauge.setAttribute('aria-valuetext', value)
+    $(region + 'Score').textContent = value
+    $(region + 'Parts').textContent = result
+      ? 'Sound ' + result.sound + '% · Rhythm ' + result.rhythm + '%'
+      : ''
+  }
+}
 function ready() {
   chosen = 'mirror'
   $('outputLabel').textContent = take.sample ? 'Sample mirror' : 'Your mirror'
@@ -446,15 +466,24 @@ function ready() {
   show($('blindOpen'), canCompare(take))
   const first = !!id && $('blindFirst').checked
   playChoice(!first)
-  if (first && canCompare(take)) return openComparison(take, id, true)
+  if (first && canCompare(take)) return startComparison(true)
+  renderRegional(regionalScores(take.scores, id))
   if (first) message('No distinct matched pair was available. You can still play this take.')
   $('spoken').focus({ preventScroll: true })
+}
+function startComparison(first) {
+  show($('regional'), false)
+  show($('regionalHint'), false)
+  openComparison(take, id, first)
 }
 $('blindOpen').onclick = () => {
   player.pause()
   stopReference()
-  openComparison(take, id, false)
+  startComparison(false)
 }
+$('blind').addEventListener('close', () => {
+  if (take && !$('blind').open) renderRegional(regionalScores(take.scores, id))
+})
 const key = () => (chosen === 'mirror' ? intensity : chosen)
 async function select(next) {
   const token = job

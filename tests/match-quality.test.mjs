@@ -96,7 +96,7 @@ test('guided scores tolerate complete readings and screen out corrupted prompts'
   t.diagnostic(`Missed ${missed.length}/472 complete takes and scored ${accepted.length}/504 corrupt takes.`)
   assert(missed.length === 0, missed.join(', '))
   assert(!accepted.some((s) => /backwards|tone|noise|swapped/.test(s)), accepted.join(', '))
-  assert(accepted.length <= 17, accepted.join(', '))
+  assert(accepted.length <= 16, accepted.join(', '))
 })
 
 // Exclude every reading by the test voice. A large pause can disrupt a
@@ -133,5 +133,18 @@ test('distinguish pauses from missing speech on held-out voices', (t) => {
   t.diagnostic('Matched all 36 double pauses. Missed ' + changes.length + '/36 abrupt level changes.')
   t.diagnostic('Scored ' + unexpected.length + '/360 cuts. ' + tooShort + ' were below minimum duration.')
   assert(changes.length <= 3, changes.join(', '))
-  assert(unexpected.length <= 28, JSON.stringify(unexpected))
+  assert(unexpected.length <= 21, JSON.stringify(unexpected))
+})
+
+test('withhold scores when continuous noise dominates a guided reading', () => {
+  const demo = read('demo/4')
+  const rms = Math.sqrt(demo.reduce((sum, v) => sum + v * v, 0) / demo.length)
+  let seed = 193
+  const noise = demo.map(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return (seed / 2 ** 32 - 0.5) * Math.sqrt(12) * rms
+  })
+  const mix = gain => demo.map((v, i) => v + gain * noise[i])
+  assert(scored(mix(0.1), 4, bank))
+  assert(!scored(mix(1), 4, bank))
 })

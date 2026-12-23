@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0a0c12" />
     <meta
       name="description"
-      content="Read in English. Listen to a Bulgarian simulation in a voice modeled on your recording."
+      content="Compare your English with American and British samples and hear your intonation in Bulgarian."
     />
     <title>AccentMirror · English to Bulgarian</title>
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -89,7 +89,7 @@
       <section class="intro">
         <h1>Hear your accent <span>in Bulgarian.</span></h1>
         <p>
-          Read a sentence in English. Hear how your timing and tone carry over into Bulgarian.
+          Compare your English with American and British readings. Hear your timing and tone in Bulgarian.
         </p>
       </section>
       <article id="studio" aria-label="Recording studio">
@@ -165,6 +165,29 @@
               <svg><use href="#i-close" /></svg>Clear &amp; restart
             </button>
           </div>
+          <section id="regional" hidden aria-labelledby="regionalTitle">
+            <h2 id="regionalTitle"></h2>
+            <div class="regionGrid">
+              <div>
+                <div class="regionLabel">
+                  <label for="usMeter">American English</label>
+                  <strong id="usScore" aria-hidden="true"></strong>
+                </div>
+                <meter id="usMeter" min="0" max="100" value="0" aria-describedby="usParts"></meter>
+                <p id="usParts"></p>
+              </div>
+              <div>
+                <div class="regionLabel">
+                  <label for="ukMeter">British English</label>
+                  <strong id="ukScore" aria-hidden="true"></strong>
+                </div>
+                <meter id="ukMeter" min="0" max="100" value="0" aria-describedby="ukParts"></meter>
+                <p id="ukParts"></p>
+              </div>
+            </div>
+            <p>Each bar compares this sentence with synthetic readings. Both scores can be high.</p>
+          </section>
+          <p id="regionalHint" hidden>For a similarity comparison, read the full sentence again in a quiet room.</p>
           <div class="result">
             <div id="tagline" class="eyebrow">Simulated voice</div>
             <h2 id="spoken" lang="bg" tabindex="-1"></h2>
@@ -335,9 +358,23 @@
       </p>
       <h3>What can it tell me?</h3>
       <p>
-        No recording can capture another person’s perception. The voice is approximate. Phrase boundaries are estimates. Personal cannot identify individual pronunciation errors. The optional percentages
-        compare you with nine synthetic readings. They can reflect your microphone and voice as
-        well as your pronunciation.
+        The simulation is approximate. No recording can capture another person’s perception.
+        Phrase boundaries are estimates. Personal cannot identify individual pronunciation errors.
+        Your microphone, voice and speaking pace can all affect the comparison.
+      </p>
+      <h3>How do the percentages work?</h3>
+      <p>
+        Each bar averages the similarity to synthetic readings of the same sentence.
+        The American group includes voices from San Francisco and Iowa. The British group
+        includes two voices from southern England and two from Edinburgh. Each reading
+        contributes equally within its group. Sound patterns account for 78% of each score
+        and rhythm for 22%.
+      </p>
+      <p>
+        The bars are independent. They cannot identify an accent or measure fluency.
+        Choose <strong>Compare samples</strong> to hear all nine voices, including three
+        additional readings outside the two groups. Free speech and uncertain matches
+        have no percentage bars.
       </p>
       <h3>Private by design</h3>
       <p>

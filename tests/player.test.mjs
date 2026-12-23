@@ -66,6 +66,9 @@ afterEach(() => {
   byId('followPitch').checked = false
   byId('startMode').value = 'auto'
   view('start')
+  assert(byId('regional').hidden)
+  assert.equal(byId('usScore').textContent, '')
+  assert.equal(byId('ukScore').textContent, '')
   for (const { url } of downloads) assert.equal(resolveObjectURL(url), undefined)
   downloads.length = 0
 })
@@ -76,6 +79,14 @@ for (const [i] of lines.entries()) {
     phrase(id)
     await byId('sample').click()
     await checkExport(id, 4)
+    assert(!byId('regional').hidden)
+    assert.match(byId('regionalTitle').textContent, /Synthetic demo/)
+    const [us, uk] = [[79, 81], [85, 83], [82, 83], [79, 83]][i]
+    for (const [region, score] of [['us', us], ['uk', uk]]) {
+      assert.equal(byId(region + 'Meter').value, score)
+      assert.equal(byId(region + 'Score').textContent, score + '%')
+      assert.equal(byId(region + 'Meter').getAttribute('aria-valuetext'), score + '%')
+    }
     assert.equal(all('#segments button').length, lines[i].enCuts.length - 1)
     all('#segments button')[0].click()
     assert.equal(byId('pairAction').textContent, 'Stop')
@@ -160,6 +171,7 @@ test('missing timing or uncertain matching leaves only original Light', async t 
     }
     await byId('sample').click()
     assert(byId('pitchOption').hidden)
+    assert.equal(byId('regional').hidden, !missing)
     await checkExport(1, 1)
     byId('reset').click()
   }
@@ -380,6 +392,7 @@ test('blind-first bypasses labelled autoplay, requires completed clips and relea
   byId('blindFirst').checked = true
   await byId('sample').click()
   assert(byId('blind').open)
+  assert(byId('regional').hidden)
   assert(byId('pitchOption').hidden)
   assert.equal(played.length, 0)
   const answers = all('[data-answer]')
