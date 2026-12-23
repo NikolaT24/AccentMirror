@@ -139,7 +139,16 @@ Run the release checks with Node 22 or newer and Python 3.12.
 sh tests/test-release.sh
 ```
 
-The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. For the Chrome layout, blind listening, offline study, synthetic microphone, cancellation and WAV download checks, install Python Playwright and Chrome or Chromium and run `python tests/check_player.py`.
+The tests cover audio validation, reference matching, timing, local frequency changes, WAV export, the local HTTP service and actual neural synthesis. Node runs the studio event handlers with a simulated DOM and a real worker thread. The optional browser checks cover layout, blind listening, offline study, the synthetic microphone, cancellation and WAV downloads.
+
+```sh
+python -m pip install playwright==1.51.0
+# Skip this download if Chrome or Chromium is already on PATH.
+python -m playwright install chromium
+python tests/check_player.py
+```
+
+The runner looks for `google-chrome`, `chromium` and `chromium-browser` in that order. If none is on PATH, Playwright uses its own Chromium installation.
 
 Two focused checks also run as part of the release tests.
 
